@@ -1,0 +1,2585 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>Infinite Clash — Playtest Arena</title><script src="https://unpkg.com/react@18/umd/react.production.min.js"></script><script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script><script src="https://unpkg.com/@babel/standalone/babel.min.js"></script><script src="https://cdn.tailwindcss.com"></script></head><body><div id="root"></div><script type="text/babel">const { useState, useEffect, useMemo } = React;
+
+// =================== CARD DATA ===================
+
+const DECKS = {
+  JL: {
+    name: 'Justice League',
+    color: '#1e40af',
+    accent: '#fbbf24',
+    bg: 'from-blue-950 via-slate-950 to-blue-950',
+    characters: [
+      { id: 'bm', name: 'Batman', emoji: '🦇', art: 'https://mmazz3117-del.github.io/Infinite-Clash/batman.JPG', cost: 1, atk: 2, def: 3, keywords: [], text: 'On enter: search deck for JL character costing +1 or +2 more than any JL on field, add to hand.' },
+      { id: 'hg', name: 'Hawkgirl', emoji: '🪶', art: 'https://mmazz3117-del.github.io/Infinite-Clash/hawkgirl.JPG', cost: 2, atk: 3, def: 3, keywords: ['Flight'], text: 'When blocks: +1 ATK/+3 DEF before damage.' },
+      { id: 'fl', name: 'Flash', emoji: '⚡', art: 'https://mmazz3117-del.github.io/Infinite-Clash/flash.JPG', cost: 3, atk: 3, def: 4, keywords: [], text: 'Attacks twice per Attack Phase.' },
+      { id: 'gl', name: 'Green Lantern', emoji: '💚', art: 'https://mmazz3117-del.github.io/Infinite-Clash/gl.JPG', cost: 4, atk: 4, def: 5, keywords: ['Flight'], text: 'On enter: place Shield Counter on an ally JL.' },
+      { id: 'ww', name: 'Wonder Woman', emoji: '⚔️', art: 'https://mmazz3117-del.github.io/Infinite-Clash/ww.JPG', cost: 4, atk: 5, def: 5, keywords: [], text: 'On enter: search deck for any JL equipment.' },
+      { id: 'mm', name: 'Martian Manhunter', emoji: '👽', art: 'https://mmazz3117-del.github.io/Infinite-Clash/mm.JPG', cost: 5, atk: 5, def: 6, keywords: ['Flight'], text: 'On enter: Stun 1 opposing character until EOT.' },
+      { id: 'sm', name: 'Superman', emoji: '🦸', art: 'https://mmazz3117-del.github.io/Infinite-Clash/superman.jpg', cost: 6, atk: 7, def: 7, keywords: ['Flight', 'Indestructible'], text: '+3 ATK when attacking.' },
+    ],
+    equipment: [
+      { id: 'ring', name: 'GL Power Ring', emoji: '💍', cost: 1, atk: 2, def: 2, grants: ['Shield'], discountFor: 'gl', defaultCost: 2, text: '+2 ATK/+2 DEF + Shield. Stackable. (Cost 1 for GL, 2 for others)' },
+      { id: 'lasso', name: 'Lasso of Truth', emoji: '🪢', cost: 0, atk: 3, def: 1, grants: ['Flight'], discountFor: 'ww', defaultCost: 2, text: '+3 ATK/+1 DEF + Flight. Stackable. (Cost 0 for WW, 2 for others)' },
+    ],
+    spells: [
+      { id: 'assemble', name: 'League Assemble', emoji: '📣', cost: 2, text: 'Search for any JL character (req. 1 JL on field).' },
+      { id: 'surge', name: 'Power Surge', emoji: '⚡', cost: 1, text: 'Gain +3 energy this turn (net +2).' },
+    ],
+    bosses: [
+      {
+        id: 'bm_fa', name: 'Batman Final Armor', emoji: '🦇', art: 'https://mmazz3117-del.github.io/Infinite-Clash/fa.JPG', cost: 6, atk: 6, def: 7, keywords: [],
+        requires: { mandatory: 'bm', extraCostSum: 4 },
+        text: 'On summon: Stun up to 1 character for 2 turns. Gain +3 energy on your next turn.',
+      },
+      {
+        id: 'fl_br', name: 'Black Racer Flash', emoji: '⚡', art: 'https://mmazz3117-del.github.io/Infinite-Clash/br.JPG', cost: 7, atk: 7, def: 7, keywords: [],
+        requires: { mandatory: 'fl', extraCostSum: 4 },
+        text: 'When attacks: up to 2 must block. Kills all blockers. Ignores keywords.',
+      },
+      {
+        id: 'mm_fer', name: 'Fernus', emoji: '👽', art: 'https://mmazz3117-del.github.io/Infinite-Clash/fernus.JPG', cost: 8, atk: 8, def: 8, keywords: ['Flight'],
+        requires: { mandatory: 'mm', extraCostSum: 2 },
+        text: 'On summon: Stun up to 2 characters this turn (cannot attack or block).',
+      },
+      {
+        id: 'gl_gs', name: 'Godstorm GL', emoji: '💚', art: 'https://mmazz3117-del.github.io/Infinite-Clash/gs.JPG', cost: 8, atk: 8, def: 8, keywords: ['Flight'],
+        requires: { mandatory: 'gl', extraCostSum: 4 },
+        text: 'On summon: Protection Counter + ally JL +5/+5; self +8/+8 EOT.',
+      },
+      {
+        id: 'ww_ac', name: 'Anti-Crisis Wonder Woman', emoji: '⚔️', art: 'https://mmazz3117-del.github.io/Infinite-Clash/acww.JPG', cost: 9, atk: 9, def: 9, keywords: [],
+        requires: { mandatory: 'ww', extraCostSum: 3 },
+        text: 'On summon: phase out enemy board 1 turn. +10/+10 EOT. Full protection 2 turns.',
+      },
+      {
+        id: 'sm_cas', name: 'CAS', emoji: '🦸', art: 'https://mmazz3117-del.github.io/Infinite-Clash/cas.JPG', cost: 10, atk: 12, def: 12, keywords: ['Flight', 'Indestructible'],
+        requires: { mandatory: 'sm', extraCostSum: 4, extraMustBeCost: 4 },
+        text: 'On summon: destroy all opp characters ignoring keywords. Win if opp ≤10 life EOT.',
+      },
+    ],
+  },
+  AV: {
+    name: 'Avengers',
+    color: '#991b1b',
+    accent: '#fbbf24',
+    bg: 'from-red-950 via-stone-950 to-red-950',
+    characters: [
+      { id: 'im', name: 'Iron Man', emoji: '🤖', cost: 1, atk: 2, def: 2, keywords: ['Flight'], text: 'Tech genius.' },
+      { id: 'cap', name: 'Cap America', emoji: '🛡️', cost: 2, atk: 3, def: 4, keywords: [], text: 'Tactical leader.' },
+      { id: 'am', name: 'Ant-Man', emoji: '🐜', cost: 3, atk: 3, def: 3, keywords: [], text: 'Size shifter.' },
+      { id: 'bp', name: 'Black Panther', emoji: '🐆', cost: 4, atk: 4, def: 5, keywords: ['Shield'], text: 'Vibranium warrior.' },
+      { id: 'th', name: 'Thor', emoji: '🔨', cost: 5, atk: 6, def: 5, keywords: ['Flight'], text: 'God of Thunder.' },
+      { id: 'hk', name: 'Hulk', emoji: '💪', cost: 5, atk: 7, def: 6, keywords: [], text: 'Strongest there is.' },
+      { id: 'cm', name: 'Captain Marvel', emoji: '✨', cost: 6, atk: 7, def: 7, keywords: ['Flight'], text: 'Cosmic powerhouse.' },
+    ],
+    equipment: [
+      { id: 'armor', name: 'Iron Man Armor', emoji: '🦾', cost: 2, atk: 2, def: 3, grants: ['Flight'], text: '+2 ATK/+3 DEF + Flight.' },
+      { id: 'mjol', name: 'Mjolnir', emoji: '🔨', cost: 2, atk: 3, def: 2, grants: ['Flight'], text: '+3 ATK/+2 DEF + Flight.' },
+    ],
+    spells: [
+      { id: 'aassemble', name: 'Avengers Assemble', emoji: '📣', cost: 2, text: 'Search for any Avenger.' },
+      { id: 'tact', name: 'Tactical Strike', emoji: '🎯', cost: 1, text: 'Deal 3 damage to a character.' },
+    ],
+    bosses: [
+      {
+        id: 'av_gk', name: 'GodKiller Armor', emoji: '🦾', cost: 8, atk: 8, def: 8, keywords: [],
+        requires: { mandatory: 'im', extraCostSum: 5 },
+        text: 'On summon: Shield Counter on each Avenger on field; self +4/+4 (permanent).',
+      },
+      {
+        id: 'av_wc', name: 'Worthy Captain America', emoji: '🛡️', cost: 6, atk: 7, def: 8, keywords: [],
+        requires: { mandatory: 'cap', extraCostSum: 4 },
+        text: 'When blocks: gain a Shield Counter. When attacks: 2 damage directly to opponent.',
+      },
+      {
+        id: 'av_bp', name: 'Ancestral Black Panther', emoji: '🐆', cost: 7, atk: 6, def: 9, keywords: [],
+        requires: { mandatory: 'bp', extraCostSum: 4 },
+        text: 'On summon: self + 1 Avenger ally +4/+4 and a Protection Counter (permanent).',
+      },
+      {
+        id: 'av_bin', name: 'Binary', emoji: '✨', cost: 8, atk: 9, def: 9, keywords: ['Flight'],
+        requires: { mandatory: 'cm', extraCostSum: 4 },
+        text: 'When attacks: unblockable if she is the only Avenger attacking this turn.',
+      },
+      {
+        id: 'av_rkt', name: 'Rune-King Thor', emoji: '🔨', cost: 10, atk: 10, def: 9, keywords: ['Flight'],
+        requires: { mandatory: 'th', extraCostSum: 5 },
+        text: 'Activated (fast play): discard a card → grant self any keyword counter + self +6/+6 EOT.',
+      },
+      {
+        id: 'av_fsh', name: 'Fractured Son Hulk', emoji: '💪', cost: 10, atk: 11, def: 11, keywords: [],
+        requires: { mandatory: 'hk', extraCostSum: 5 },
+        text: 'When destroyed: revives and re-enters with a permanent +10/+10 counter (once).',
+      },
+    ],
+  },
+  TT: {
+    name: 'Teen Titans',
+    color: '#6b21a8',
+    accent: '#fbbf24',
+    bg: 'from-purple-950 via-slate-950 to-purple-950',
+    characters: [
+      { id: 'rb', name: 'Robin', emoji: '🐦', cost: 1, atk: 2, def: 2, keywords: [], text: 'On enter: search deck for a Titan costing exactly +1 more than Robin, add to hand.' },
+      { id: 'bb', name: 'Beast Boy', emoji: '🦁', cost: 2, atk: 3, def: 3, keywords: [], text: 'On enter: draw a card.' },
+      { id: 'kf', name: 'Kid Flash', emoji: '⚡', cost: 3, atk: 3, def: 3, keywords: [], text: 'Attacks twice per Attack Phase.' },
+      { id: 'wg', name: 'Wonder Girl', emoji: '👸', cost: 3, atk: 4, def: 4, keywords: ['Flight'], text: 'On enter: place a Shield Counter on an ally Titan.' },
+      { id: 'sf', name: 'Starfire', emoji: '🌟', cost: 4, atk: 5, def: 4, keywords: ['Flight', 'Range'], text: 'On enter: deal 3 damage to an opposing character.' },
+      { id: 'cy', name: 'Cyborg', emoji: '🤖', cost: 5, atk: 5, def: 6, keywords: ['Shield'], text: 'On enter: gain +2 energy on your next turn.' },
+      { id: 'rv', name: 'Raven', emoji: '🪶', cost: 6, atk: 6, def: 6, keywords: ['Flight'], text: 'On enter: gain 6 life.' },
+    ],
+    equipment: [
+      { id: 'bird', name: 'Birdarang', emoji: '🪃', cost: 1, atk: 2, def: 1, grants: ['Range'], text: '+2 ATK/+1 DEF + Range.' },
+      { id: 'tcom', name: 'T-Communicator', emoji: '📡', cost: 1, atk: 1, def: 2, grants: [], drawOnPlay: 1, text: '+1 ATK/+2 DEF. Draw 1.' },
+    ],
+    spells: [
+      { id: 'tt', name: 'Titans Together', emoji: '🤝', cost: 2, text: 'Search for any Titan.' },
+      { id: 'beacon', name: 'Titans Beacon', emoji: '🔦', cost: 1, text: 'Recall a fallen Titan to hand.' },
+    ],
+    bosses: [
+      {
+        id: 'tt_bf', name: 'Blackfire', emoji: '🔥', cost: 6, atk: 6, def: 7, keywords: ['Flight'],
+        requires: { mandatory: 'sf', extraCostSum: 4 },
+        text: 'When attacks: +4/+4 (permanent) and gain a Shield Counter.',
+      },
+      {
+        id: 'tt_st', name: 'Starro BB', emoji: '⭐', cost: 7, atk: 7, def: 7, keywords: [],
+        requires: { mandatory: 'bb', extraCostSum: 5 },
+        text: 'Once per turn: stun up to 2 target characters until end of turn.',
+      },
+      {
+        id: 'tt_c1m', name: 'Cyborg One Million', emoji: '🤖', cost: 6, atk: 8, def: 7, keywords: [],
+        requires: { mandatory: 'cy', extraCostSum: 4 },
+        text: 'On summon: Protection Counter + permanent +3/+3 to each Teen Titan on field.',
+      },
+      {
+        id: 'tt_unk', name: 'The Unkindness', emoji: '🪶', cost: 10, atk: 11, def: 11, keywords: ['Flight'],
+        requires: { mandatory: 'rv', extraCostSum: 5 },
+        text: 'On summon: control all enemy characters this turn; sacrifice all your non-Raven characters at end of turn.',
+      },
+    ],
+  },
+  XM: {
+    name: 'X-Men',
+    color: '#1c1917',
+    accent: '#ea580c',
+    bg: 'from-stone-950 via-orange-950 to-stone-950',
+    characters: [
+      { id: 'kp', name: 'Kitty Pryde', emoji: '👻', cost: 1, atk: 2, def: 2, keywords: [], text: 'Unblockable each attack.' },
+      { id: 'nc', name: 'Nightcrawler', emoji: '😈', cost: 2, atk: 3, def: 3, keywords: [], text: 'Can block Flight and Range attackers.' },
+      { id: 'cyc', name: 'Cyclops', emoji: '👁️', cost: 3, atk: 4, def: 3, keywords: [], text: 'On enter: all X-Men gain a permanent +2/+1.' },
+      { id: 'col', name: 'Colossus', emoji: '🗿', cost: 4, atk: 4, def: 6, keywords: ['Shield'], text: 'On enter: gains a Shield Counter.' },
+      { id: 'st', name: 'Storm', emoji: '⛈️', cost: 4, atk: 5, def: 4, keywords: ['Flight', 'Range'], text: 'On enter: 3 direct damage to the opponent.' },
+      { id: 'wv', name: 'Wolverine', emoji: '🦊', cost: 5, atk: 6, def: 5, keywords: [], text: 'Revives on death with a permanent, stacking +1/+1 counter.' },
+      { id: 'jg', name: 'Jean Grey', emoji: '🔥', cost: 6, atk: 7, def: 6, keywords: ['Flight'], text: 'Once per turn: stun one enemy character until EOT.' },
+    ],
+    equipment: [
+      { id: 'cer', name: 'Cerebro Visor', emoji: '🥽', cost: 1, atk: 1, def: 1, grants: [], drawOnPlay: 1, text: '+1 ATK/+1 DEF. Draw 1.' },
+      { id: 'adm', name: 'Adamantium Claws', emoji: '🗡️', cost: 2, atk: 3, def: 1, grants: [], text: '+3 ATK/+1 DEF.' },
+    ],
+    spells: [
+      { id: 'tome', name: 'To Me My X-Men', emoji: '📣', cost: 2, text: 'Search for any X-Men.' },
+      { id: 'syn', name: 'Mutant Synergy', emoji: '🧬', cost: 1, text: 'All X-Men +1/+1 EOT.' },
+    ],
+    bosses: [
+      {
+        id: 'xm_pfco', name: 'Phoenix Force Colossus', emoji: '🗿', cost: 7, atk: 7, def: 8, keywords: ['Shield'],
+        requires: { mandatory: 'col', extraCostSum: 4 },
+        text: 'On summon: gains an Indestructible counter and self +4/+4 until end of turn.',
+      },
+      {
+        id: 'xm_pfwv', name: 'Phoenix Force Wolverine', emoji: '🦊', cost: 8, atk: 6, def: 7, keywords: [],
+        requires: { mandatory: 'wv', extraCostSum: 5 },
+        text: 'On death: revives with a permanent +4/+6. Also revives one other X-Men when they die.',
+      },
+      {
+        id: 'xm_pfcy', name: 'Phoenix Force Cyclops', emoji: '👁️', cost: 9, atk: 7, def: 9, keywords: [],
+        requires: { mandatory: 'cyc', extraCostSum: 5 },
+        text: 'On summon: permanent +6/+6 to all X-Men characters on the field.',
+      },
+      {
+        id: 'xm_dp', name: 'Dark Phoenix', emoji: '🔥', cost: 10, atk: 12, def: 12, keywords: ['Flight'],
+        requires: { mandatory: 'jg', extraCostSum: 5 },
+        text: 'On summon: destroy the enemy board; X-Men teammates +6/+6 until end of turn.',
+      },
+    ],
+  },
+};
+
+// Build a 40-card deck: 4x each character (28) + 3x each equipment (6) + 3x each spell (6) = 40
+function buildDeck(deckKey) {
+  const d = DECKS[deckKey];
+  const cards = [];
+  d.characters.forEach(c => {
+    for (let i = 0; i < 4; i++) cards.push({ ...c, type: 'character', uid: `${c.id}-${i}-${Math.random()}` });
+  });
+  d.equipment.forEach(c => {
+    for (let i = 0; i < 3; i++) cards.push({ ...c, type: 'equipment', uid: `${c.id}-${i}-${Math.random()}` });
+  });
+  d.spells.forEach(c => {
+    for (let i = 0; i < 3; i++) cards.push({ ...c, type: 'spell', uid: `${c.id}-${i}-${Math.random()}` });
+  });
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  return cards;
+}
+
+function newPlayer(deckKey, isAI = false) {
+  const deck = buildDeck(deckKey);
+  const hand = deck.splice(0, 5);
+  return {
+    deckKey,
+    isAI,
+    life: 40,
+    energy: 1,
+    maxEnergy: 1,
+    deck,
+    hand,
+    field: [],
+    discard: [],
+    casTriggered: false,
+  };
+}
+
+// =================== AI LOGIC ===================
+
+function aiTakeTurn(state, log) {
+  let s = { ...state };
+  const ai = { ...s.players[1] };
+
+  const playable = ai.hand
+    .map((c, i) => ({ c, i }))
+    .filter(({ c }) => c.cost <= ai.energy)
+    .sort((a, b) => b.c.cost - a.c.cost);
+
+  for (const { c, i } of playable) {
+    if (ai.field.length >= 6 && c.type === 'character') continue;
+    if (c.cost > ai.energy) continue;
+    if (c.type === 'character') {
+      ai.energy -= c.cost;
+      ai.field.push({ ...c, instanceId: Math.random(), tapped: false, equips: [], stunned: 0, summoningSick: false });
+      ai.hand.splice(i, 1);
+      log.push(`🤖 AI plays ${c.emoji} ${c.name}`);
+      break;
+    }
+  }
+
+  const attackers = ai.field.filter(c => !c.stunned);
+  if (attackers.length > 0) {
+    log.push(`🤖 AI attacks with ${attackers.length} character(s)`);
+    s.pendingCombat = {
+      attackers: attackers.map(a => ({ ...a })),
+      attackerSide: 'ai',
+      awaitingBlocks: true,
+    };
+  }
+
+  ai.field.forEach(c => {
+    c.stunned = Math.max(0, c.stunned - 1);
+    c.summoningSick = false;
+  });
+
+  s.players = [s.players[0], ai];
+  return s;
+}
+
+// =================== SOUND ENGINE ===================
+// Synthesized via Web Audio API — no files needed, works offline.
+// To use custom audio files later: set SOUND_FILES[type] = 'https://.../file.mp3'
+// and playSound will play that instead of the synth tone.
+
+const SOUND_FILES = {
+  // play: 'https://mmazz3117-del.github.io/Infinite-Clash/play.mp3',  // example
+};
+
+let _audioCtx = null;
+const _fileCache = {};
+
+function getAudioCtx() {
+  if (typeof window === 'undefined') return null;
+  if (!_audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    _audioCtx = new AC();
+  }
+  if (_audioCtx.state === 'suspended') _audioCtx.resume();
+  return _audioCtx;
+}
+
+// Each entry: array of [freq, duration(s), type, gain, delay(s)] notes
+const SOUND_RECIPES = {
+  play:    [[440, 0.08, 'sine', 0.25, 0], [660, 0.10, 'sine', 0.22, 0.06]],
+  attack:  [[300, 0.06, 'sawtooth', 0.22, 0], [180, 0.12, 'sawtooth', 0.20, 0.05]],
+  hit:     [[150, 0.14, 'square', 0.26, 0], [90, 0.16, 'square', 0.22, 0.04]],
+  damage:  [[120, 0.18, 'sawtooth', 0.30, 0], [70, 0.20, 'triangle', 0.24, 0.05]],
+  block:   [[520, 0.07, 'triangle', 0.22, 0], [520, 0.07, 'triangle', 0.18, 0.08]],
+  destroy: [[200, 0.10, 'sawtooth', 0.28, 0], [110, 0.22, 'sawtooth', 0.26, 0.07], [60, 0.25, 'triangle', 0.20, 0.16]],
+  merge:   [[330, 0.12, 'sine', 0.25, 0], [495, 0.12, 'sine', 0.25, 0.10], [660, 0.14, 'sine', 0.27, 0.20], [880, 0.30, 'sine', 0.28, 0.32]],
+  ability: [[700, 0.06, 'sine', 0.20, 0], [990, 0.10, 'sine', 0.22, 0.05]],
+  phase:   [[420, 0.05, 'sine', 0.12, 0]],
+  win:     [[523, 0.14, 'sine', 0.28, 0], [659, 0.14, 'sine', 0.28, 0.14], [784, 0.14, 'sine', 0.28, 0.28], [1047, 0.40, 'sine', 0.30, 0.42]],
+  lose:    [[440, 0.20, 'triangle', 0.28, 0], [330, 0.22, 'triangle', 0.26, 0.20], [220, 0.45, 'sawtooth', 0.26, 0.42]],
+};
+
+function playSynth(type) {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const recipe = SOUND_RECIPES[type];
+  if (!recipe) return;
+  const now = ctx.currentTime;
+  recipe.forEach(([freq, dur, wave, gain, delay]) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, now + delay);
+    g.gain.setValueAtTime(0.0001, now + delay);
+    g.gain.exponentialRampToValueAtTime(gain, now + delay + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now + delay);
+    osc.stop(now + delay + dur + 0.02);
+  });
+}
+
+function playFile(url) {
+  const ctx = getAudioCtx();
+  if (!ctx) return false;
+  const buf = _fileCache[url];
+  if (buf === 'loading') return true;
+  if (buf) {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start();
+    return true;
+  }
+  _fileCache[url] = 'loading';
+  fetch(url)
+    .then(r => r.arrayBuffer())
+    .then(ab => ctx.decodeAudioData(ab))
+    .then(decoded => { _fileCache[url] = decoded; })
+    .catch(() => { delete _fileCache[url]; });
+  return true;
+}
+
+function playSound(type, muted) {
+  if (muted) return;
+  try {
+    const file = SOUND_FILES[type];
+    if (file) { playFile(file); return; }
+    playSynth(type);
+  } catch (e) { /* audio not available — fail silently */ }
+}
+
+// Module-level mute mirror so addLog's sound hook always reads the live value
+// (avoids stale-closure issues without needing useRef).
+let _muted = false;
+
+// Map a log message to a sound type based on its emoji/keyword content.
+function soundForMessage(msg) {
+  if (!msg) return null;
+  if (msg.includes('VICTORY') || msg.includes('🏆')) return 'win';
+  if (msg.includes('MERGE SUMMON') || msg.includes('✨ MERGE')) return 'merge';
+  if (msg.includes('destroyed') || msg.includes('DESCENDS') || msg.includes('DARK PHOENIX')) return 'destroy';
+  if (msg.includes('hits you') || msg.includes('hits AI') || msg.includes('💥')) return 'damage';
+  if (msg.includes('blocks')) return 'block';
+  if (msg.includes('attacks')) return 'attack';
+  if (msg.includes('You play') || msg.includes('AI plays')) return 'play';
+  if (msg.includes('REVIVES') || msg.includes('♻️') || msg.includes('💫') || msg.includes('Stun') || msg.includes('gained') || msg.includes('Shield Counter')) return 'ability';
+  if (msg.includes(' Phase')) return 'phase';
+  return null;
+}
+
+// =================== MAIN COMPONENT ===================
+
+function InfiniteClash() {
+  const [screen, setScreen] = useState('menu');
+  const [playerDeck, setPlayerDeck] = useState('JL');
+  const [aiDeck, setAiDeck] = useState('AV');
+  const [gameState, setGameState] = useState(null);
+  const [log, setLog] = useState([]);
+  const [selectedCard, setSelectedCard] = useState(null);
+  const [hoverCard, setHoverCard] = useState(null);
+  const [winner, setWinner] = useState(null);
+  const [searchModal, setSearchModal] = useState(null);
+  const [targetModal, setTargetModal] = useState(null);
+  const [mergeModal, setMergeModal] = useState(null);
+  const [muted, setMuted] = useState(false);
+
+  function startGame() {
+    const players = [newPlayer(playerDeck, false), newPlayer(aiDeck, true)];
+    setGameState({
+      players,
+      currentPlayer: 0,
+      phase: 'Draw',
+      turn: 1,
+      pendingCombat: null,
+    });
+    setLog([`⚔️ Game start! ${DECKS[playerDeck].name} vs ${DECKS[aiDeck].name}`]);
+    setWinner(null);
+    setScreen('game');
+  }
+
+  function addLog(msg) {
+    setLog(prev => [...prev.slice(-50), msg]);
+    const snd = soundForMessage(msg);
+    if (snd) playSound(snd, _muted);
+  }
+
+  // Keep the module-level mute mirror in sync with React state
+  useEffect(() => { _muted = muted; }, [muted]);
+
+  function advancePhase() {
+    if (!gameState) return;
+    if (gameState.pendingCombat) {
+      addLog('⚠️ Resolve combat first');
+      return;
+    }
+    const phases = ['Draw', 'Build', 'Attack', 'Cleanup'];
+    const idx = phases.indexOf(gameState.phase);
+    let s = { ...gameState };
+
+    if (idx < phases.length - 1) {
+      s.phase = phases[idx + 1];
+      addLog(`📍 ${s.currentPlayer === 0 ? 'Your' : 'AI'} ${s.phase} Phase`);
+      setGameState(s);
+      return;
+    }
+
+    const curP = s.players[s.currentPlayer];
+    const oppP = s.players[1 - s.currentPlayer];
+    if (curP.casActive && oppP.life <= 10) {
+      addLog(`🏆 CAS triggers! Opponent at ${oppP.life} life — VICTORY`);
+      setGameState(s);
+      setWinner(s.currentPlayer === 0 ? 'You' : 'AI');
+      return;
+    }
+    if (oppP.life <= 10) {
+      addLog(`⚠️ ${s.currentPlayer === 0 ? 'AI' : 'You'} at ${oppP.life} life — CAS condition active`);
+    }
+
+    const cur = { ...s.players[s.currentPlayer] };
+    cur.field = cur.field.map(c => {
+      let nc = { ...c, stunned: Math.max(0, c.stunned - 1), summoningSick: false, attacked: false, flashSecondAttack: false, dmg: 0 };
+      if (c.synergyBuff) { nc.atk -= c.synergyBuff; nc.def -= c.synergyBuff; nc.synergyBuff = 0; }
+      if (c.godstormBuff) { nc.atk -= c.godstormBuff; nc.def -= c.godstormBuff; nc.godstormBuff = 0; }
+      if (c.godstormAllyBuff) { nc.atk -= c.godstormAllyBuff; nc.def -= c.godstormAllyBuff; nc.godstormAllyBuff = 0; }
+      if (c.acBuff) { nc.atk -= c.acBuff; nc.def -= c.acBuff; nc.acBuff = 0; }
+      // Generic EOT buff (Rune-King Thor +6/+6, future effects)
+      if (c.eotBuff) { nc.atk -= c.eotBuff; nc.def -= c.eotBuff; nc.eotBuff = 0; }
+      // Reset Fernus / Starro BB per-turn stun ability so it can be used again next turn
+      if (c.stunAbilityUsedThisTurn) { nc.stunAbilityUsedThisTurn = false; }
+      if (c.protectionTurnsLeft) {
+        nc.protectionTurnsLeft = c.protectionTurnsLeft - 1;
+        if (nc.protectionTurnsLeft <= 0) { nc.hasProtection = false; nc.protectionTurnsLeft = 0; }
+      }
+      return nc;
+    });
+
+    // The Unkindness: at end of the turn it was summoned, sacrifice all
+    // of this player's characters except Raven herself (incl. borrowed enemies).
+    const unkindness = cur.field.find(c => c.id === 'tt_unk' && c.unkindnessActive);
+    if (unkindness) {
+      const sacrificed = cur.field.filter(c => c.instanceId !== unkindness.instanceId);
+      sacrificed.forEach(c => {
+        // Borrowed enemy characters are sacrificed (not returned), per the card text.
+        cur.discard.push({ id: c.id, name: c.name, emoji: c.emoji, cost: c.cost, atk: c.atk, def: c.def, type: c.type || 'character' });
+      });
+      cur.field = cur.field
+        .filter(c => c.instanceId === unkindness.instanceId)
+        .map(c => ({ ...c, unkindnessActive: false }));
+      addLog(`🪶 The Unkindness sacrifices ${sacrificed.length} character(s) — only Raven remains`);
+    }
+
+    s.players[s.currentPlayer] = cur;
+
+    const oppClear = { ...s.players[1 - s.currentPlayer] };
+    oppClear.field = oppClear.field.map(c => {
+      // DEF restores each Cleanup for both sides — clear accumulated combat damage.
+      let nc = { ...c, dmg: 0 };
+      if (!nc.phasedOut) return nc;
+      // Raven's 2-turn phase-out uses a counter; Anti-Crisis WW's 1-turn has none.
+      if (nc.phaseOutTurnsLeft && nc.phaseOutTurnsLeft > 1) {
+        return { ...nc, phaseOutTurnsLeft: nc.phaseOutTurnsLeft - 1 };
+      }
+      return { ...nc, phasedOut: false, phaseOutTurnsLeft: 0 };
+    });
+    s.players[1 - s.currentPlayer] = oppClear;
+
+    const nextPlayer = 1 - s.currentPlayer;
+    s.currentPlayer = nextPlayer;
+    if (nextPlayer === 0) s.turn += 1;
+    s.phase = 'Draw';
+
+    const np = { ...s.players[nextPlayer] };
+    np.maxEnergy = Math.min(20, np.maxEnergy + 1);
+    np.energy = np.maxEnergy;
+    if (np.bonusEnergyNextTurn) {
+      np.energy += np.bonusEnergyNextTurn;
+      addLog(`⚡ Final Armor bonus: +${np.bonusEnergyNextTurn} energy`);
+      np.bonusEnergyNextTurn = 0;
+    }
+    if (np.deck.length > 0) {
+      np.hand.push(np.deck.shift());
+    }
+    addLog(`${nextPlayer === 0 ? '🦸 Your turn' : '🤖 AI turn'} (T${s.turn}, ${np.energy}⚡, draws 1)`);
+    s.players[nextPlayer] = np;
+
+    setGameState(s);
+    checkWinner(s);
+  }
+
+  function aiAdvance() {
+    if (!gameState || gameState.currentPlayer !== 0) return;
+  }
+
+  function runAITurn() {
+    let s = { ...gameState };
+    if (s.currentPlayer !== 1 || s.pendingCombat) return;
+
+    s.phase = 'Build';
+    const ai = { ...s.players[1] };
+    const playable = ai.hand
+      .map((c, i) => ({ c, i }))
+      .filter(({ c }) => c.cost <= ai.energy && c.type === 'character')
+      .sort((a, b) => b.c.cost - a.c.cost);
+
+    for (const { c, i } of playable) {
+      if (ai.field.length >= 6) break;
+      if (c.cost > ai.energy) continue;
+      ai.energy -= c.cost;
+      ai.field.push({ ...c, instanceId: Math.random(), equips: [], stunned: 0, summoningSick: false, attacked: false, dmg: 0 });
+      ai.hand.splice(i, 1);
+      addLog(`🤖 AI plays ${c.emoji} ${c.name} (${c.atk}/${c.def})`);
+      break;
+    }
+    s.players[1] = ai;
+
+    s.phase = 'Attack';
+    const attackers = ai.field.filter(c => !c.stunned && !c.attacked && !c.phasedOut);
+    if (attackers.length > 0) {
+      addLog(`🤖 AI attacks with ${attackers.length} character(s) — choose blockers`);
+      s.pendingCombat = {
+        attackers: attackers.map(a => ({ ...a })),
+        attackerSide: 'ai',
+      };
+      setGameState(s);
+      return;
+    }
+
+    finishAITurn(s);
+  }
+
+  function finishAITurn(s) {
+    s.phase = 'Cleanup';
+    const ai = { ...s.players[1] };
+    ai.field = ai.field.map(c => ({
+      ...c,
+      stunned: Math.max(0, c.stunned - 1),
+      summoningSick: false,
+      attacked: false,
+      dmg: 0,
+    }));
+    s.players[1] = ai;
+
+    s.currentPlayer = 0;
+    s.turn += 1;
+    s.phase = 'Draw';
+    const pl = { ...s.players[0] };
+    pl.maxEnergy = Math.min(20, pl.maxEnergy + 1);
+    pl.energy = pl.maxEnergy;
+    // DEF restores: clear damage your characters took blocking on the AI's turn.
+    pl.field = pl.field.map(c => ({ ...c, dmg: 0 }));
+    if (pl.bonusEnergyNextTurn) {
+      pl.energy += pl.bonusEnergyNextTurn;
+      addLog(`⚡ Final Armor bonus: +${pl.bonusEnergyNextTurn} energy`);
+      pl.bonusEnergyNextTurn = 0;
+    }
+    if (pl.deck.length > 0) {
+      pl.hand.push(pl.deck.shift());
+    }
+    addLog(`🦸 Your turn (T${s.turn}, ${pl.energy}⚡, draws 1)`);
+    s.players[0] = pl;
+    s.pendingCombat = null;
+    setGameState(s);
+    checkWinner(s);
+  }
+
+  function checkWinner(s) {
+    if (s.players[0].life <= 0) { setWinner('AI'); playSound('lose', _muted); }
+    else if (s.players[1].life <= 0) { setWinner('You'); playSound('win', _muted); }
+  }
+
+  // Depleting-DEF combat model: each character accumulates `dmg` over the turn.
+  // It is destroyed when accumulated dmg >= its DEF (Indestructible never dies
+  // this way). DEF "restores" at Cleanup by resetting dmg to 0.
+  // Returns { dead: bool, dmg: newAccumulatedDamage } for the defending card.
+  function applyCombatDamage(card, incoming, ignoreIndestructible) {
+    const indestructible = card.keywords?.includes('Indestructible') && !ignoreIndestructible;
+    const newDmg = (card.dmg || 0) + incoming;
+    const dead = !indestructible && newDmg >= card.def;
+    return { dead, dmg: newDmg };
+  }
+
+  // Centralized death resolution for the player's characters.
+  // Returns the revived card instance, or null if it truly dies.
+  // Handles: Fractured Son Hulk (one-time +10/+10), Wolverine (infinite stacking +1/+1),
+  // PF Wolverine (one-time self +4/+6), and PF Wolverine's passive
+  // (revive one other X-Men, once each, while PF Wolverine is on field).
+  function resolvePlayerDeath(dying, playerField) {
+    // Fractured Son Hulk — one-time revive with +10/+10
+    if (dying.id === 'av_fsh' && dying.reviveOnDeath) {
+      return { ...dying, atk: dying.atk + 10, def: dying.def + 10, reviveOnDeath: false, attacked: true, stunned: 0, dmg: 0 };
+    }
+    // Base Wolverine — always revives, permanent stacking +1/+1
+    if (dying.id === 'wv') {
+      return { ...dying, atk: dying.atk + 1, def: dying.def + 1, wolverineStacks: (dying.wolverineStacks || 0) + 1, attacked: true, stunned: 0, dmg: 0 };
+    }
+    // Phoenix Force Wolverine — one-time self revive with +4/+6
+    if (dying.id === 'xm_pfwv' && !dying.pfwvUsedSelfRevive) {
+      return { ...dying, atk: dying.atk + 4, def: dying.def + 6, pfwvUsedSelfRevive: true, attacked: true, stunned: 0, dmg: 0 };
+    }
+    // PF Wolverine passive: if PF Wolverine is on field and this is another X-Men
+    // that hasn't been revived by him yet, revive it once (no buff).
+    const pfwvOnField = playerField.some(c => c.id === 'xm_pfwv' && c.instanceId !== dying.instanceId);
+    const isXMen = DECKS.XM.characters.some(ch => ch.id === dying.id)
+      || (DECKS.XM.bosses || []).some(b => b.id === dying.id);
+    if (pfwvOnField && isXMen && !dying.pfwvRevived) {
+      return { ...dying, pfwvRevived: true, attacked: true, stunned: 0, dmg: 0 };
+    }
+    return null; // truly dies
+  }
+
+  function triggerOnEnter(card, enteredInstance, baseState) {
+    if (card.id === 'bm') {
+      const player = baseState.players[0];
+      const fieldCosts = player.field.filter(c => c.type === 'character').map(c => c.cost);
+      const targetCosts = new Set();
+      fieldCosts.forEach(c => { targetCosts.add(c + 1); targetCosts.add(c + 2); });
+      const options = player.deck
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => c.type === 'character' && targetCosts.has(c.cost));
+      if (options.length === 0) {
+        addLog(`🦇 Batman: no eligible characters in deck`);
+        return;
+      }
+      setSearchModal({
+        title: `🦇 Batman: pick a JL character (+1 or +2 cost vs field)`,
+        options: options.map(({ c }) => ({ card: c, uid: c.uid })),
+        onPick: (uid) => {
+          setGameState(prev => {
+            const s = { ...prev };
+            const pl = { ...s.players[0] };
+            const idxInDeck = pl.deck.findIndex(c => c.uid === uid);
+            if (idxInDeck === -1) return prev;
+            const found = pl.deck.splice(idxInDeck, 1)[0];
+            pl.hand = [...pl.hand, found];
+            s.players[0] = pl;
+            addLog(`🔍 Batman search: added ${found.emoji} ${found.name} to hand`);
+            return s;
+          });
+          setSearchModal(null);
+        },
+        onSkip: () => {
+          addLog(`🦇 Batman search skipped`);
+          setSearchModal(null);
+        },
+      });
+      return;
+    }
+
+    if (card.id === 'gl') {
+      const allies = baseState.players[0].field.filter(c => c.instanceId !== enteredInstance.instanceId);
+      if (allies.length === 0) {
+        addLog(`💚 GL: no allies — Shield Counter placed on self`);
+        const s = { ...gameState };
+        const pl = { ...s.players[0] };
+        pl.field = pl.field.map(c => c.instanceId === enteredInstance.instanceId ? { ...c, shieldCounters: (c.shieldCounters || 0) + 1 } : c);
+        s.players[0] = pl;
+        setGameState(s);
+        return;
+      }
+      setTargetModal({
+        title: `💚 Green Lantern: place a Shield Counter on an ally`,
+        targets: allies,
+        onPick: (instanceId) => {
+          const s = { ...gameState };
+          const pl = { ...s.players[0] };
+          pl.field = pl.field.map(c => c.instanceId === instanceId ? { ...c, shieldCounters: (c.shieldCounters || 0) + 1 } : c);
+          s.players[0] = pl;
+          addLog(`🛡️ Shield Counter placed on ${pl.field.find(c => c.instanceId === instanceId).name}`);
+          setGameState(s);
+          setTargetModal(null);
+        },
+      });
+      return;
+    }
+
+    if (card.id === 'ww') {
+      const player = baseState.players[0];
+      const options = player.deck
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => c.type === 'equipment');
+      if (options.length === 0) {
+        addLog(`⚔️ WW: no equipment left in deck`);
+        return;
+      }
+      setSearchModal({
+        title: `⚔️ Wonder Woman: pick a JL equipment to add to hand`,
+        options: options.map(({ c }) => ({ card: c, uid: c.uid })),
+        onPick: (uid) => {
+          setGameState(prev => {
+            const s = { ...prev };
+            const pl = { ...s.players[0] };
+            const idxInDeck = pl.deck.findIndex(c => c.uid === uid);
+            if (idxInDeck === -1) return prev;
+            const found = pl.deck.splice(idxInDeck, 1)[0];
+            pl.hand = [...pl.hand, found];
+            s.players[0] = pl;
+            addLog(`🔍 WW search: added ${found.emoji} ${found.name} to hand`);
+            return s;
+          });
+          setSearchModal(null);
+        },
+        onSkip: () => {
+          addLog(`⚔️ WW search skipped`);
+          setSearchModal(null);
+        },
+      });
+      return;
+    }
+
+    if (card.id === 'mm') {
+      const targets = baseState.players[1].field.filter(c => !c.stunned);
+      if (targets.length === 0) {
+        addLog(`👽 MM: no valid stun targets`);
+        return;
+      }
+      setTargetModal({
+        title: `👽 Martian Manhunter: stun 1 opposing character until EOT`,
+        targets: targets,
+        opposing: true,
+        onPick: (instanceId) => {
+          const s = { ...gameState };
+          const opp = { ...s.players[1] };
+          opp.field = opp.field.map(c => c.instanceId === instanceId ? { ...c, stunned: 1 } : c);
+          s.players[1] = opp;
+          addLog(`💫 ${opp.field.find(c => c.instanceId === instanceId).name} stunned until EOT`);
+          setGameState(s);
+          setTargetModal(null);
+        },
+      });
+      return;
+    }
+
+    // ===== TEEN TITANS ON-ENTER =====
+
+    // Robin: search deck for a Titan costing exactly Robin's cost + 1
+    if (card.id === 'rb') {
+      const player = baseState.players[0];
+      const targetCost = card.cost + 1;
+      const options = player.deck
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => c.type === 'character' && c.cost === targetCost);
+      if (options.length === 0) {
+        addLog(`🐦 Robin: no Titan costing ${targetCost} in deck`);
+        return;
+      }
+      setSearchModal({
+        title: `🐦 Robin: pick a Titan costing ${targetCost}`,
+        options: options.map(({ c }) => ({ card: c, uid: c.uid })),
+        onPick: (uid) => {
+          setGameState(prev => {
+            const s = { ...prev };
+            const pl = { ...s.players[0] };
+            const idxInDeck = pl.deck.findIndex(c => c.uid === uid);
+            if (idxInDeck === -1) return prev;
+            const found = pl.deck.splice(idxInDeck, 1)[0];
+            pl.hand = [...pl.hand, found];
+            s.players[0] = pl;
+            addLog(`🔍 Robin search: added ${found.emoji} ${found.name} to hand`);
+            return s;
+          });
+          setSearchModal(null);
+        },
+        onSkip: () => {
+          addLog(`🐦 Robin search skipped`);
+          setSearchModal(null);
+        },
+      });
+      return;
+    }
+
+    // Beast Boy: draw a card
+    if (card.id === 'bb') {
+      const s = { ...gameState };
+      const pl = { ...s.players[0] };
+      if (pl.deck.length > 0) {
+        pl.hand = [...pl.hand, pl.deck.shift()];
+        addLog(`🦁 Beast Boy: drew a card`);
+      } else {
+        addLog(`🦁 Beast Boy: deck empty, no draw`);
+      }
+      s.players[0] = pl;
+      setGameState(s);
+      return;
+    }
+
+    // Wonder Girl: place a Shield Counter on an ally Titan
+    if (card.id === 'wg') {
+      const allies = baseState.players[0].field.filter(c => c.instanceId !== enteredInstance.instanceId);
+      if (allies.length === 0) {
+        addLog(`👸 Wonder Girl: no allies — Shield Counter placed on self`);
+        const s = { ...gameState };
+        const pl = { ...s.players[0] };
+        pl.field = pl.field.map(c => c.instanceId === enteredInstance.instanceId ? { ...c, shieldCounters: (c.shieldCounters || 0) + 1 } : c);
+        s.players[0] = pl;
+        setGameState(s);
+        return;
+      }
+      setTargetModal({
+        title: `👸 Wonder Girl: place a Shield Counter on an ally Titan`,
+        targets: allies,
+        onPick: (instanceId) => {
+          const s = { ...gameState };
+          const pl = { ...s.players[0] };
+          pl.field = pl.field.map(c => c.instanceId === instanceId ? { ...c, shieldCounters: (c.shieldCounters || 0) + 1 } : c);
+          s.players[0] = pl;
+          addLog(`🛡️ Shield Counter placed on ${pl.field.find(c => c.instanceId === instanceId).name}`);
+          setGameState(s);
+          setTargetModal(null);
+        },
+      });
+      return;
+    }
+
+    // Starfire: deal 3 damage to an opposing character (destroy if DEF <= 3 & not Indestructible)
+    if (card.id === 'sf') {
+      const targets = baseState.players[1].field.filter(c => !c.hasProtection);
+      if (targets.length === 0) {
+        addLog(`🌟 Starfire: no valid targets`);
+        return;
+      }
+      setTargetModal({
+        title: `🌟 Starfire: deal 3 damage to an opposing character`,
+        targets,
+        opposing: true,
+        onPick: (instanceId) => {
+          const s = { ...gameState };
+          const opp = { ...s.players[1] };
+          const target = opp.field.find(c => c.instanceId === instanceId);
+          if (!target) { setTargetModal(null); return; }
+          if (target.def <= 3 && !target.keywords?.includes('Indestructible')) {
+            opp.field = opp.field.filter(c => c.instanceId !== instanceId);
+            opp.discard.push(target);
+            addLog(`🌟 Starfire: 3 damage destroys ${target.emoji} ${target.name}`);
+          } else {
+            addLog(`🌟 Starfire: 3 damage to ${target.name} (survives — DEF ${target.def})`);
+          }
+          s.players[1] = opp;
+          setGameState(s);
+          setTargetModal(null);
+        },
+      });
+      return;
+    }
+
+    // Cyborg: gain +2 energy on your next turn
+    if (card.id === 'cy') {
+      const s = { ...gameState };
+      const pl = { ...s.players[0] };
+      pl.bonusEnergyNextTurn = (pl.bonusEnergyNextTurn || 0) + 2;
+      s.players[0] = pl;
+      addLog(`🤖 Cyborg: +2 energy queued for your next turn`);
+      setGameState(s);
+      return;
+    }
+
+    // Raven: on enter, gain 6 life
+    if (card.id === 'rv') {
+      const s = { ...gameState };
+      const pl = { ...s.players[0] };
+      pl.life += 6;
+      s.players[0] = pl;
+      addLog(`🪶 Raven: gained 6 life (now ${pl.life})`);
+      setGameState(s);
+      return;
+    }
+
+    // ===== X-MEN ON-ENTER =====
+
+    // Cyclops: all X-Men gain a permanent +2/+1 (includes Cyclops himself)
+    if (card.id === 'cyc') {
+      const s = { ...gameState };
+      const pl = { ...s.players[0] };
+      pl.field = pl.field.map(c => ({ ...c, atk: c.atk + 2, def: c.def + 1 }));
+      s.players[0] = pl;
+      addLog(`👁️ Cyclops: all X-Men gain a permanent +2/+1`);
+      setGameState(s);
+      return;
+    }
+
+    // Colossus: gains a Shield Counter on enter
+    if (card.id === 'col') {
+      const s = { ...gameState };
+      const pl = { ...s.players[0] };
+      pl.field = pl.field.map(c => c.instanceId === enteredInstance.instanceId
+        ? { ...c, shieldCounters: (c.shieldCounters || 0) + 1 }
+        : c);
+      s.players[0] = pl;
+      addLog(`🗿 Colossus: gains a Shield Counter`);
+      setGameState(s);
+      return;
+    }
+
+    // Storm: 3 direct damage to the opponent's life
+    if (card.id === 'st') {
+      const s = { ...gameState };
+      const opp = { ...s.players[1] };
+      opp.life -= 3;
+      s.players[1] = opp;
+      addLog(`⛈️ Storm: 3 direct damage to opponent (AI: ${opp.life} life)`);
+      setGameState(s);
+      checkWinner(s);
+      return;
+    }
+
+    // Other decks: no scripted on-enter effects yet — flavor text only
+  }
+
+  function getAvailableBosses() {
+    if (!gameState || gameState.currentPlayer !== 0 || gameState.phase !== 'Build') return [];
+    const pl = gameState.players[0];
+    const deckBosses = DECKS[pl.deckKey].bosses || [];
+    const result = [];
+    for (const boss of deckBosses) {
+      const mandatoryOnField = pl.field.filter(c => c.id === boss.requires.mandatory);
+      if (mandatoryOnField.length === 0) continue;
+      const eligibleExtras = pl.field.filter(c =>
+        c.id !== boss.requires.mandatory &&
+        c.type !== 'boss' &&
+        (boss.requires.extraMustBeCost === undefined || c.cost === boss.requires.extraMustBeCost)
+      );
+      if (canMakeSum(eligibleExtras.map(c => c.cost), boss.requires.extraCostSum)) {
+        result.push(boss);
+      }
+    }
+    return result;
+  }
+
+  function canMakeSum(costs, target) {
+    const total = costs.reduce((a, b) => a + b, 0);
+    return total >= target;
+  }
+
+  function openMergeSummon(boss) {
+    const pl = gameState.players[0];
+    const mandatoryOptions = pl.field.filter(c => c.id === boss.requires.mandatory);
+    const extraOptions = pl.field.filter(c =>
+      c.id !== boss.requires.mandatory &&
+      c.type !== 'boss' &&
+      (boss.requires.extraMustBeCost === undefined || c.cost === boss.requires.extraMustBeCost)
+    );
+    setMergeModal({
+      boss,
+      mandatoryOptions,
+      extraOptions,
+      mandatorySelected: mandatoryOptions.length === 1 ? mandatoryOptions[0].instanceId : null,
+      extrasSelected: [],
+    });
+  }
+
+  function confirmMergeSummon() {
+    if (!mergeModal) return;
+    const { boss, mandatorySelected, extrasSelected } = mergeModal;
+    if (!mandatorySelected) {
+      addLog(`⚠️ Pick the mandatory character`);
+      return;
+    }
+    const pl = gameState.players[0];
+    const extraCards = extrasSelected.map(id => pl.field.find(c => c.instanceId === id));
+    const sumExtras = extraCards.reduce((a, c) => a + c.cost, 0);
+    if (sumExtras < boss.requires.extraCostSum) {
+      addLog(`⚠️ Extras must sum to at least ${boss.requires.extraCostSum} (currently ${sumExtras})`);
+      return;
+    }
+    if (boss.requires.extraMustBeCost !== undefined && extraCards.some(c => c.cost !== boss.requires.extraMustBeCost)) {
+      addLog(`⚠️ Extras must all be cost ${boss.requires.extraMustBeCost}`);
+      return;
+    }
+
+    const s = { ...gameState };
+    const p = { ...s.players[0] };
+    const consumedIds = new Set([mandatorySelected, ...extrasSelected]);
+    const consumed = p.field.filter(c => consumedIds.has(c.instanceId));
+    p.field = p.field.filter(c => !consumedIds.has(c.instanceId));
+    consumed.forEach(c => p.discard.push({ id: c.id, name: c.name, emoji: c.emoji, cost: c.cost, atk: c.atk, def: c.def, type: 'character' }));
+
+    const bossInstance = {
+      ...boss,
+      type: 'boss',
+      instanceId: Math.random(),
+      equips: [],
+      stunned: 0,
+      summoningSick: false,
+      shieldCounters: 0,
+      attacked: false,
+      dmg: 0,
+    };
+    p.field.push(bossInstance);
+    s.players[0] = p;
+    addLog(`✨ MERGE SUMMON! ${consumed.map(c => c.emoji).join('+')} → ${boss.emoji} ${boss.name} (${boss.atk}/${boss.def})`);
+    setGameState(s);
+    setMergeModal(null);
+
+    triggerBossSummon(boss, bossInstance, s);
+  }
+
+  function triggerBossSummon(boss, instance, baseState) {
+    if (boss.id === 'bm_fa') {
+      const targets = baseState.players[1].field.filter(c => !c.stunned);
+      const s = { ...baseState };
+      s.players[0] = { ...s.players[0], bonusEnergyNextTurn: (s.players[0].bonusEnergyNextTurn || 0) + 3 };
+      setGameState(s);
+      addLog(`🦇 Final Armor: +3 energy queued for your next turn`);
+      if (targets.length === 0) {
+        addLog(`🦇 Final Armor: no stun targets available`);
+        return;
+      }
+      setTargetModal({
+        title: `🦇 Batman Final Armor: stun 1 opposing character for 2 turns`,
+        targets,
+        opposing: true,
+        onPick: (instanceId) => {
+          setGameState(prev => {
+            const s2 = { ...prev };
+            const opp = { ...s2.players[1] };
+            opp.field = opp.field.map(c => c.instanceId === instanceId ? { ...c, stunned: 2 } : c);
+            s2.players[1] = opp;
+            return s2;
+          });
+          const tgt = (gameState.players[1].field.find(c => c.instanceId === instanceId) || {}).name || 'target';
+          addLog(`💫 ${tgt} stunned for 2 turns`);
+          setTargetModal(null);
+        },
+      });
+      return;
+    }
+
+    if (boss.id === 'mm_fer') {
+      // Fernus: repeatable each-turn ability. Use the Build Phase button to stun
+      // up to 2 characters every turn (including the turn it's summoned).
+      addLog(`👽 Fernus ready — use his Build Phase ability to stun up to 2 each turn`);
+      return;
+    }
+
+    if (boss.id === 'gl_gs') {
+      const s = { ...baseState };
+      const p = { ...s.players[0] };
+      p.field = p.field.map(c => {
+        if (c.instanceId === instance.instanceId) {
+          return { ...c, atk: c.atk + 8, def: c.def + 8, godstormBuff: 8 };
+        }
+        return {
+          ...c,
+          atk: c.atk + 5,
+          def: c.def + 5,
+          godstormAllyBuff: 5,
+          hasProtection: true,
+        };
+      });
+      s.players[0] = p;
+      addLog(`💚 Godstorm: allies +5/+5 with Protection, self +8/+8 EOT`);
+      setGameState(s);
+      return;
+    }
+
+    if (boss.id === 'fl_br') {
+      addLog(`⚡ Black Racer Flash ready — when attacks, up to 2 must block & blockers die`);
+      return;
+    }
+
+    if (boss.id === 'ww_ac') {
+      const s = { ...baseState };
+      const opp = { ...s.players[1] };
+      opp.field = opp.field.map(c => ({ ...c, stunned: Math.max(c.stunned, 1), phasedOut: true }));
+      const p = { ...s.players[0] };
+      p.field = p.field.map(c => c.instanceId === instance.instanceId
+        ? { ...c, atk: c.atk + 10, def: c.def + 10, acBuff: 10, hasProtection: true, protectionTurnsLeft: 2 }
+        : c);
+      s.players[0] = p;
+      s.players[1] = opp;
+      addLog(`⚔️ Anti-Crisis WW: enemy phased out 1 turn. +10/+10 EOT. Protection for 2 turns.`);
+      setGameState(s);
+      return;
+    }
+
+    if (boss.id === 'sm_cas') {
+      const s = { ...baseState };
+      const opp = { ...s.players[1] };
+      const destroyed = opp.field.slice();
+      destroyed.forEach(c => opp.discard.push({ id: c.id, name: c.name, emoji: c.emoji, cost: c.cost, atk: c.atk, def: c.def, type: c.type || 'character' }));
+      opp.field = [];
+      s.players[1] = opp;
+      addLog(`💥 CAS DESCENDS! All ${destroyed.length} opponent character(s) destroyed.`);
+      const p = { ...s.players[0] };
+      p.casActive = true;
+      s.players[0] = p;
+      setGameState(s);
+      return;
+    }
+
+    // ===== AVENGERS BOSSES =====
+
+    if (boss.id === 'av_gk') {
+      // GodKiller Armor: Shield Counter on every Avenger on field; self +4/+4 permanent
+      const s = { ...baseState };
+      const p = { ...s.players[0] };
+      p.field = p.field.map(c => {
+        if (c.instanceId === instance.instanceId) {
+          return { ...c, atk: c.atk + 4, def: c.def + 4, shieldCounters: (c.shieldCounters || 0) + 1 };
+        }
+        return { ...c, shieldCounters: (c.shieldCounters || 0) + 1 };
+      });
+      s.players[0] = p;
+      addLog(`🦾 GodKiller Armor: Shield Counter on all Avengers; self +4/+4`);
+      setGameState(s);
+      return;
+    }
+
+    if (boss.id === 'av_bp') {
+      // Ancestral Black Panther: self + 1 Avenger ally +4/+4 + Protection (permanent)
+      const allies = baseState.players[0].field.filter(c => c.instanceId !== instance.instanceId);
+      const applySelf = (st) => {
+        const p = { ...st.players[0] };
+        p.field = p.field.map(c => c.instanceId === instance.instanceId
+          ? { ...c, atk: c.atk + 4, def: c.def + 4, hasProtection: true }
+          : c);
+        st.players[0] = p;
+        return st;
+      };
+      if (allies.length === 0) {
+        const s = applySelf({ ...baseState });
+        addLog(`🐆 Ancestral Black Panther: +4/+4 & Protection (no ally to share)`);
+        setGameState(s);
+        return;
+      }
+      setTargetModal({
+        title: `🐆 Ancestral Black Panther: pick an Avenger ally for +4/+4 + Protection`,
+        targets: allies,
+        onPick: (instanceId) => {
+          const s = applySelf({ ...gameState });
+          const p = { ...s.players[0] };
+          p.field = p.field.map(c => c.instanceId === instanceId
+            ? { ...c, atk: c.atk + 4, def: c.def + 4, hasProtection: true }
+            : c);
+          s.players[0] = p;
+          addLog(`🐆 Ancestral Black Panther: ${p.field.find(c => c.instanceId === instanceId).name} +4/+4 & Protection`);
+          setGameState(s);
+          setTargetModal(null);
+        },
+      });
+      return;
+    }
+
+    if (boss.id === 'av_fsh') {
+      // Fractured Son Hulk: set the one-time revive flag on the instance
+      const s = { ...baseState };
+      const p = { ...s.players[0] };
+      p.field = p.field.map(c => c.instanceId === instance.instanceId
+        ? { ...c, reviveOnDeath: true }
+        : c);
+      s.players[0] = p;
+      addLog(`💪 Fractured Son Hulk: will revive with +10/+10 when destroyed`);
+      setGameState(s);
+      return;
+    }
+
+    if (boss.id === 'av_wc') {
+      addLog(`🛡️ Worthy Captain America ready — Shield on block, 2 direct dmg on attack`);
+      return;
+    }
+    if (boss.id === 'av_bin') {
+      addLog(`✨ Binary ready — unblockable if she's the only Avenger attacking`);
+      return;
+    }
+    if (boss.id === 'av_rkt') {
+      addLog(`🔨 Rune-King Thor ready — use his activated ability in Build Phase`);
+      return;
+    }
+
+    // ===== TEEN TITANS BOSSES =====
+
+    if (boss.id === 'tt_bf') {
+      // Blackfire: on-attack +4/+4 (permanent) + Shield Counter. Handled in declareAttack.
+      addLog(`🔥 Blackfire ready — when she attacks, +4/+4 & gains a Shield Counter`);
+      return;
+    }
+
+    if (boss.id === 'tt_st') {
+      // Starro BB: repeatable once-per-turn stun. Handled via Build Phase button.
+      addLog(`⭐ Starro BB ready — use his Build Phase ability to stun up to 2 each turn`);
+      return;
+    }
+
+    if (boss.id === 'tt_c1m') {
+      // Cyborg One Million: Protection Counter + permanent +3/+3 to each Teen Titan on field
+      const s = { ...baseState };
+      const p = { ...s.players[0] };
+      p.field = p.field.map(c => ({
+        ...c,
+        atk: c.atk + 3,
+        def: c.def + 3,
+        hasProtection: true,
+      }));
+      s.players[0] = p;
+      addLog(`🤖 Cyborg One Million: all Teen Titans +3/+3 (permanent) with Protection`);
+      setGameState(s);
+      return;
+    }
+
+    if (boss.id === 'tt_unk') {
+      // The Unkindness: take control of all enemy characters this turn;
+      // at end of this turn, sacrifice all your non-Raven characters (incl. the borrowed ones).
+      const s = { ...baseState };
+      const opp = { ...s.players[1] };
+      const p = { ...s.players[0] };
+      const stolen = opp.field.map(c => ({ ...c, borrowed: true, attacked: false, stunned: 0 }));
+      opp.field = [];
+      p.field = [...p.field, ...stolen];
+      // Flag Raven so end-of-turn cleanup knows to sacrifice the rest.
+      p.field = p.field.map(c => c.instanceId === instance.instanceId
+        ? { ...c, unkindnessActive: true }
+        : c);
+      s.players[0] = p;
+      s.players[1] = opp;
+      addLog(`🪶 The Unkindness: seized ${stolen.length} enemy character(s) this turn. They will be sacrificed at end of turn.`);
+      setGameState(s);
+      return;
+    }
+
+    // ===== X-MEN (PHOENIX FORCE) BOSSES =====
+
+    if (boss.id === 'xm_pfco') {
+      // PF Colossus: gains Indestructible counter + self +4/+4 until EOT
+      const s = { ...baseState };
+      const p = { ...s.players[0] };
+      p.field = p.field.map(c => {
+        if (c.instanceId !== instance.instanceId) return c;
+        const kws = Array.from(new Set([...(c.keywords || []), 'Indestructible']));
+        return { ...c, keywords: kws, atk: c.atk + 4, def: c.def + 4, eotBuff: (c.eotBuff || 0) + 4 };
+      });
+      s.players[0] = p;
+      addLog(`🗿 Phoenix Force Colossus: Indestructible + self +4/+4 until EOT`);
+      setGameState(s);
+      return;
+    }
+
+    if (boss.id === 'xm_pfwv') {
+      // PF Wolverine: death-triggered (self one-time +4/+6, plus revive one other X-Men).
+      // Handled in resolvePlayerDeath. Just announce here.
+      addLog(`🦊 Phoenix Force Wolverine ready — revives once with +4/+6, and saves one other X-Men`);
+      return;
+    }
+
+    if (boss.id === 'xm_pfcy') {
+      // PF Cyclops: permanent +6/+6 to all X-Men on field
+      const s = { ...baseState };
+      const p = { ...s.players[0] };
+      p.field = p.field.map(c => ({ ...c, atk: c.atk + 6, def: c.def + 6 }));
+      s.players[0] = p;
+      addLog(`👁️ Phoenix Force Cyclops: all X-Men gain a permanent +6/+6`);
+      setGameState(s);
+      return;
+    }
+
+    if (boss.id === 'xm_dp') {
+      // Dark Phoenix: destroy enemy board; X-Men teammates +6/+6 until EOT
+      const s = { ...baseState };
+      const opp = { ...s.players[1] };
+      const destroyed = opp.field.slice();
+      destroyed.forEach(c => opp.discard.push({ id: c.id, name: c.name, emoji: c.emoji, cost: c.cost, atk: c.atk, def: c.def, type: c.type || 'character' }));
+      opp.field = [];
+      s.players[1] = opp;
+      const p = { ...s.players[0] };
+      p.field = p.field.map(c => c.instanceId === instance.instanceId
+        ? c
+        : { ...c, atk: c.atk + 6, def: c.def + 6, eotBuff: (c.eotBuff || 0) + 6 });
+      s.players[0] = p;
+      addLog(`🔥 DARK PHOENIX! Enemy board destroyed (${destroyed.length}). X-Men teammates +6/+6 until EOT.`);
+      setGameState(s);
+      return;
+    }
+  }
+
+  // Rune-King Thor activated ability (fast-play simplified to Build phase)
+  function runeKingThorAbility(instanceId) {
+    const pl = gameState.players[0];
+    const thor = pl.field.find(c => c.instanceId === instanceId);
+    if (!thor || thor.id !== 'av_rkt') return;
+    if (pl.hand.length === 0) {
+      addLog(`🔨 Rune-King Thor: no card to discard`);
+      return;
+    }
+    setTargetModal({
+      title: `🔨 Rune-King Thor: pick a keyword counter (discards top hand card, +6/+6 EOT)`,
+      targets: [
+        { instanceId: 'kw_Shield', name: 'Shield', emoji: '🛡️', atk: 0, def: 0 },
+        { instanceId: 'kw_Flight', name: 'Flight', emoji: '🕊️', atk: 0, def: 0 },
+        { instanceId: 'kw_Range', name: 'Range', emoji: '🎯', atk: 0, def: 0 },
+        { instanceId: 'kw_Indestructible', name: 'Indestructible', emoji: '💎', atk: 0, def: 0 },
+        { instanceId: 'kw_Protection', name: 'Protection', emoji: '✴️', atk: 0, def: 0 },
+      ],
+      onPick: (kwId) => {
+        const kw = kwId.replace('kw_', '');
+        const s = { ...gameState };
+        const p = { ...s.players[0] };
+        const discarded = p.hand.shift();
+        if (discarded) p.discard.push(discarded);
+        p.field = p.field.map(c => {
+          if (c.instanceId !== instanceId) return c;
+          const nc = { ...c, atk: c.atk + 6, def: c.def + 6, eotBuff: (c.eotBuff || 0) + 6 };
+          if (kw === 'Protection') nc.hasProtection = true;
+          else nc.keywords = Array.from(new Set([...(c.keywords || []), kw]));
+          return nc;
+        });
+        s.players[0] = p;
+        addLog(`🔨 Rune-King Thor: discarded ${discarded ? discarded.name : 'a card'}, gained ${kw}, +6/+6 EOT`);
+        setGameState(s);
+        setTargetModal(null);
+      },
+    });
+  }
+
+  // Fernus: repeatable each-turn ability — stun up to 2 opposing characters this turn
+  // Repeatable each-turn stun ability — shared by Fernus (mm_fer) and Starro BB (tt_st)
+  function repeatableStun(instanceId) {
+    const pl = gameState.players[0];
+    const src = pl.field.find(c => c.instanceId === instanceId);
+    const stunCards = {
+      mm_fer: { label: '👽 Fernus', max: 2 },
+      tt_st: { label: '⭐ Starro BB', max: 2 },
+      jg: { label: '🔥 Jean Grey', max: 1 },
+    };
+    if (!src || !stunCards[src.id]) return;
+    const { label, max } = stunCards[src.id];
+    if (src.stunned > 0) {
+      addLog(`${label} is stunned — can't use the ability`);
+      return;
+    }
+    if (src.stunAbilityUsedThisTurn) {
+      addLog(`${label} already used the ability this turn`);
+      return;
+    }
+    const targets = gameState.players[1].field.filter(c => !c.stunned && !c.hasProtection);
+    if (targets.length === 0) {
+      addLog(`${label}: no valid stun targets`);
+      return;
+    }
+    setTargetModal({
+      title: `${label}: stun up to ${max} character${max > 1 ? 's' : ''} this turn (click then Done)`,
+      targets,
+      opposing: true,
+      multi: true,
+      maxPicks: max,
+      selected: [],
+      onConfirm: (selectedIds) => {
+        if (selectedIds.length === 0) { setTargetModal(null); return; }
+        const s2 = { ...gameState };
+        const opp = { ...s2.players[1] };
+        opp.field = opp.field.map(c => selectedIds.includes(c.instanceId) ? { ...c, stunned: 1 } : c);
+        s2.players[1] = opp;
+        const p2 = { ...s2.players[0] };
+        p2.field = p2.field.map(c => c.instanceId === instanceId ? { ...c, stunAbilityUsedThisTurn: true } : c);
+        s2.players[0] = p2;
+        addLog(`💫 ${label} stuns ${selectedIds.length} character(s) until EOT`);
+        setGameState(s2);
+        setTargetModal(null);
+      },
+    });
+  }
+
+  function playCard(card, idx) {
+    const isYourBuild = gameState.currentPlayer === 0 && gameState.phase === 'Build' && !gameState.pendingCombat;
+    const isYourAttack = gameState.currentPlayer === 0 && gameState.phase === 'Attack';
+    const isAICombatPending = !!gameState.pendingCombat;
+    const fastPlayWindow = isYourBuild || isYourAttack || isAICombatPending;
+
+    if (card.type === 'spell') {
+      if (!fastPlayWindow) {
+        addLog('⚠️ Spells can be played in your Build/Attack phase or in response to an attack');
+        return;
+      }
+    } else {
+      // Characters and equipment remain Build-Phase only (your turn, no pending combat)
+      if (!isYourBuild) {
+        addLog('⚠️ Characters and equipment can only be played in your Build Phase');
+        return;
+      }
+    }
+    const player = { ...gameState.players[0] };
+    const minCost = (card.type === 'equipment' && card.discountFor !== undefined)
+      ? Math.min(card.cost, card.defaultCost ?? card.cost)
+      : card.cost;
+    if (minCost > player.energy) {
+      addLog(`⚠️ Not enough energy (need ${minCost}, have ${player.energy})`);
+      return;
+    }
+    if (card.type === 'character' && player.field.length >= 6) {
+      addLog('⚠️ Field full (max 6 characters)');
+      return;
+    }
+
+    if (card.type !== 'equipment') {
+      player.energy -= card.cost;
+    }
+    player.hand.splice(idx, 1);
+
+    if (card.type === 'character') {
+      const enteredCard = {
+        ...card,
+        instanceId: Math.random(),
+        equips: [],
+        stunned: 0,
+        summoningSick: false,
+        shieldCounters: 0,
+        dmg: 0,
+      };
+      player.field.push(enteredCard);
+      addLog(`🦸 You play ${card.emoji} ${card.name} (${card.atk}/${card.def})`);
+
+      const s = { ...gameState };
+      s.players[0] = player;
+      setGameState(s);
+      triggerOnEnter(card, enteredCard, s);
+      return;
+    } else if (card.type === 'spell') {
+      player.discard.push(card);
+      addLog(`🦸 You play ${card.emoji} ${card.name}`);
+
+      if (card.id === 'surge') {
+        player.energy += 3;
+        addLog(`⚡ Power Surge: +3 energy (now ${player.energy})`);
+      } else if (card.id === 'assemble') {
+        if (player.field.length === 0) {
+          addLog(`⚠️ League Assemble requires a JL character on the field — energy refunded`);
+          player.energy += card.cost;
+          player.discard.pop();
+          player.hand.splice(idx, 0, card);
+        } else {
+          const options = player.deck
+            .map((c, i) => ({ c, i }))
+            .filter(({ c }) => c.type === 'character');
+          if (options.length === 0) {
+            addLog(`🔍 No characters left in deck`);
+          } else {
+            const sCommit = { ...gameState };
+            sCommit.players[0] = player;
+            setGameState(sCommit);
+            setSearchModal({
+              title: `📣 League Assemble: pick any JL character`,
+              options: options.map(({ c }) => ({ card: c, uid: c.uid })),
+              onPick: (uid) => {
+                setGameState(prev => {
+                  const s = { ...prev };
+                  const pl = { ...s.players[0] };
+                  const idxInDeck = pl.deck.findIndex(c => c.uid === uid);
+                  if (idxInDeck === -1) return prev;
+                  const found = pl.deck.splice(idxInDeck, 1)[0];
+                  pl.hand = [...pl.hand, found];
+                  s.players[0] = pl;
+                  addLog(`🔍 League Assemble: added ${found.emoji} ${found.name} to hand`);
+                  return s;
+                });
+                setSearchModal(null);
+              },
+              onSkip: () => {
+                addLog(`📣 League Assemble: no card chosen`);
+                setSearchModal(null);
+              },
+            });
+            return;
+          }
+        }
+      } else if (card.id === 'aassemble' || card.id === 'tt' || card.id === 'tome') {
+        const factionName = card.id === 'aassemble' ? 'Avengers Assemble'
+          : card.id === 'tt' ? 'Titans Together'
+          : 'To Me My X-Men';
+        const options = player.deck
+          .map((c, i) => ({ c, i }))
+          .filter(({ c }) => c.type === 'character');
+        if (options.length === 0) {
+          addLog(`🔍 No characters left in deck`);
+        } else {
+          const sCommit = { ...gameState };
+          sCommit.players[0] = player;
+          setGameState(sCommit);
+          setSearchModal({
+            title: `📣 ${factionName}: pick any character`,
+            options: options.map(({ c }) => ({ card: c, uid: c.uid })),
+            onPick: (uid) => {
+              setGameState(prev => {
+                const s = { ...prev };
+                const pl = { ...s.players[0] };
+                const idxInDeck = pl.deck.findIndex(c => c.uid === uid);
+                if (idxInDeck === -1) return prev;
+                const found = pl.deck.splice(idxInDeck, 1)[0];
+                pl.hand = [...pl.hand, found];
+                s.players[0] = pl;
+                addLog(`🔍 ${factionName}: added ${found.emoji} ${found.name} to hand`);
+                return s;
+              });
+              setSearchModal(null);
+            },
+            onSkip: () => {
+              addLog(`📣 ${factionName}: no card chosen`);
+              setSearchModal(null);
+            },
+          });
+          return;
+        }
+      } else if (card.id === 'tact') {
+        const aiPlayer = { ...gameState.players[1] };
+        if (aiPlayer.field.length > 0) {
+          const target = [...aiPlayer.field].sort((a, b) => b.atk - a.atk)[0];
+          addLog(`🎯 Tactical Strike: 3 damage to ${target.emoji} ${target.name}`);
+          const s = { ...gameState };
+          if (target.def <= 3 && !target.keywords?.includes('Indestructible')) {
+            aiPlayer.field = aiPlayer.field.filter(c => c.instanceId !== target.instanceId);
+            aiPlayer.discard.push(target);
+            addLog(`💀 ${target.name} destroyed`);
+            // If struck mid-combat, also pull it from the pending attack so it can't still hit you
+            if (s.pendingCombat) {
+              const remaining = s.pendingCombat.attackers.filter(a => a.instanceId !== target.instanceId);
+              if (remaining.length !== s.pendingCombat.attackers.length) {
+                addLog(`🎯 ${target.name} removed from the attack`);
+              }
+              s.pendingCombat = remaining.length > 0
+                ? { ...s.pendingCombat, attackers: remaining }
+                : null;
+              if (!s.pendingCombat) {
+                addLog(`✅ Attack broken — AI combat resolved`);
+              }
+            }
+          } else {
+            addLog(`(survives — DEF ${target.def} > 3)`);
+          }
+          s.players[0] = player;
+          s.players[1] = aiPlayer;
+          setGameState(s);
+          // If clearing the strike ended combat, finish the AI turn cleanly
+          if (gameState.pendingCombat && !s.pendingCombat) {
+            finishAITurn(s);
+          }
+          return;
+        } else {
+          addLog(`🎯 No targets — energy refunded`);
+          player.energy += card.cost;
+          player.discard.pop();
+          player.hand.splice(idx, 0, card);
+        }
+      } else if (card.id === 'beacon') {
+        const charIdx = player.discard.findIndex(c => c.type === 'character');
+        if (charIdx >= 0) {
+          const found = player.discard.splice(charIdx, 1)[0];
+          delete found.instanceId;
+          delete found.attacked;
+          delete found.stunned;
+          player.hand.push(found);
+          addLog(`🔦 Recalled ${found.emoji} ${found.name} from discard`);
+        } else {
+          addLog(`🔦 No fallen Titans to recall`);
+        }
+      } else if (card.id === 'syn') {
+        player.field = player.field.map(c => ({
+          ...c,
+          atk: c.atk + 1,
+          def: c.def + 1,
+          synergyBuff: (c.synergyBuff || 0) + 1,
+        }));
+        addLog(`🧬 All X-Men +1/+1 until end of turn`);
+      }
+    } else if (card.type === 'equipment') {
+      if (player.field.length === 0) {
+        addLog(`⚠️ No characters on field to equip — card returned to hand`);
+        player.hand.splice(idx, 0, card);
+        const s2 = { ...gameState };
+        s2.players[0] = player;
+        setGameState(s2);
+        return;
+      }
+      const s2 = { ...gameState };
+      s2.players[0] = player;
+      setGameState(s2);
+
+      setTargetModal({
+        title: `${card.emoji} Equip ${card.name} — pick a character`,
+        targets: player.field,
+        onPick: (instanceId) => {
+          const target = player.field.find(c => c.instanceId === instanceId);
+          const actualCost = (card.discountFor && target.id === card.discountFor)
+            ? card.cost
+            : (card.defaultCost !== undefined ? card.defaultCost : card.cost);
+
+          if (actualCost > player.energy) {
+            addLog(`⚠️ Not enough energy to equip ${target.name} (need ${actualCost})`);
+            const sBack = { ...gameState };
+            const plBack = { ...sBack.players[0] };
+            plBack.hand.push(card);
+            sBack.players[0] = plBack;
+            setGameState(sBack);
+            setTargetModal(null);
+            return;
+          }
+
+          const s3 = { ...gameState };
+          const pl = { ...s3.players[0] };
+          pl.energy -= actualCost;
+          pl.field = pl.field.map(c => {
+            if (c.instanceId !== instanceId) return c;
+            const newKeywords = Array.from(new Set([...(c.keywords || []), ...(card.grants || [])]));
+            return {
+              ...c,
+              atk: c.atk + (card.atk || 0),
+              def: c.def + (card.def || 0),
+              keywords: newKeywords,
+              equips: [...(c.equips || []), { id: card.id, name: card.name, emoji: card.emoji }],
+            };
+          });
+          pl.discard.push(card);
+          if (card.drawOnPlay && pl.deck.length > 0) {
+            pl.hand.push(pl.deck.shift());
+            addLog(`📚 ${card.name}: drew 1`);
+          }
+          s3.players[0] = pl;
+          addLog(`⚔️ Equipped ${card.emoji} ${card.name} to ${target.name} (+${card.atk || 0}/+${card.def || 0}${card.grants?.length ? ' · ' + card.grants.join(',') : ''}) — cost ${actualCost}`);
+          setGameState(s3);
+          setTargetModal(null);
+        },
+      });
+      return;
+    }
+
+    const s = { ...gameState };
+    s.players[0] = player;
+    setGameState(s);
+  }
+
+  function declareAttack(attackerIdx) {
+    if (gameState.currentPlayer !== 0 || gameState.phase !== 'Attack') {
+      addLog('⚠️ Can only attack in your Attack Phase');
+      return;
+    }
+    const attacker = gameState.players[0].field[attackerIdx];
+    if (attacker.stunned > 0) {
+      addLog(`⚠️ ${attacker.name} is stunned`);
+      return;
+    }
+    if (attacker.attacked) {
+      addLog(`⚠️ ${attacker.name} already attacked`);
+      return;
+    }
+
+    // Binary: unblockable if she's the only Avenger attacking this turn
+    const isBinary = attacker.id === 'av_bin';
+    let binaryUnblockable = false;
+    if (isBinary) {
+      const avengersAttackingElse = gameState.players[0].field.filter(
+        c => c.instanceId !== attacker.instanceId && c.attacked && !c.stunned
+      );
+      if (avengersAttackingElse.length === 0) {
+        binaryUnblockable = true;
+        addLog(`✨ Binary attacks ALONE — unblockable this attack`);
+      }
+    }
+
+    // Kitty Pryde: unblockable on every attack
+    let kittyUnblockable = false;
+    if (attacker.id === 'kp') {
+      kittyUnblockable = true;
+      addLog(`👻 Kitty Pryde phases through — unblockable`);
+    }
+    const isUnblockable = binaryUnblockable || kittyUnblockable;
+
+    const ai = { ...gameState.players[1] };
+    const isBRFlash = attacker.id === 'fl_br';
+    const isCAS = attacker.id === 'sm_cas';
+    const ignoresKeywords = isBRFlash || isCAS;
+
+    let blockerIdx = -1;
+    let blocker = null;
+
+    const validBlockers = isUnblockable ? [] : ai.field
+      .map((c, i) => ({ c, i }))
+      .filter(({ c }) => {
+        if (c.stunned > 0) return false;
+        if (c.phasedOut) return false;
+        if (c.hasProtection && !ignoresKeywords) return false;
+        if (!ignoresKeywords && attacker.keywords?.includes('Flight') && !c.keywords?.includes('Flight') && !c.keywords?.includes('Range')) return false;
+        return true;
+      });
+
+    if (isBRFlash && validBlockers.length > 0) {
+      const forced = validBlockers.slice().sort((a, b) => a.c.atk - b.c.atk).slice(0, 2);
+      addLog(`⚡ Black Racer Flash forces ${forced.length} blocker(s) — they will die`);
+      let totalCounterDmg = 0;
+      forced.forEach(({ c, i }) => {
+        totalCounterDmg += c.atk;
+      });
+      const killedIds = forced.map(f => f.c.instanceId);
+      const killed = ai.field.filter(c => killedIds.includes(c.instanceId));
+      ai.field = ai.field.filter(c => !killedIds.includes(c.instanceId));
+      killed.forEach(c => ai.discard.push(c));
+      killed.forEach(c => addLog(`💀 ${c.name} destroyed`));
+      const brResult = applyCombatDamage(attacker, totalCounterDmg, false);
+      const s = { ...gameState };
+      const player = { ...s.players[0] };
+      if (brResult.dead) {
+        player.field = player.field.filter(c => c.instanceId !== attacker.instanceId);
+        player.discard.push(attacker);
+        addLog(`💀 Black Racer Flash destroyed (took ${brResult.dmg}/${attacker.def})`);
+      } else {
+        player.field = player.field.map(c => c.instanceId === attacker.instanceId ? { ...c, attacked: true, dmg: brResult.dmg } : c);
+      }
+      s.players[0] = player;
+      s.players[1] = ai;
+      setGameState(s);
+      checkWinner(s);
+      return;
+    }
+
+    const remDef = c => c.def - (c.dmg || 0);
+    if (validBlockers.length > 0 && ai.life - attacker.atk <= 10) {
+      const best = validBlockers.sort((a, b) => remDef(b.c) - remDef(a.c))[0];
+      blocker = best.c;
+      blockerIdx = best.i;
+    } else if (validBlockers.length > 0 && attacker.atk >= ai.life) {
+      const best = validBlockers.sort((a, b) => remDef(b.c) - remDef(a.c))[0];
+      blocker = best.c;
+      blockerIdx = best.i;
+    } else if (validBlockers.length > 0) {
+      // Block if the blocker can kill the attacker and survive (using remaining DEF).
+      const tradeOrKill = validBlockers.find(({ c }) =>
+        c.atk >= (attacker.def - (attacker.dmg || 0)) && remDef(c) > attacker.atk);
+      if (tradeOrKill) {
+        blocker = tradeOrKill.c;
+        blockerIdx = tradeOrKill.i;
+      }
+    }
+
+    const s = { ...gameState };
+    const player = { ...s.players[0] };
+    const aiNew = { ...ai };
+
+    const atkValue = attacker.atk + (attacker.id === 'sm' ? 3 : 0);
+
+    if (blocker) {
+      const blkRemain = blocker.def - (blocker.dmg || 0);
+      addLog(`⚔️ ${attacker.emoji} ${attacker.name} (${atkValue}) attacks, 🤖 ${blocker.emoji} ${blocker.name} (${blocker.atk}/${blkRemain} DEF left) blocks`);
+
+      // Simultaneous: blocker takes attacker ATK, attacker takes blocker ATK.
+      const blkResult = applyCombatDamage(blocker, atkValue, ignoresKeywords);
+      const atkResult = applyCombatDamage(attacker, blocker.atk, false);
+
+      if (blkResult.dead) {
+        aiNew.field.splice(blockerIdx, 1);
+        aiNew.discard.push(blocker);
+        addLog(`💀 ${blocker.name} destroyed (took ${blkResult.dmg}/${blocker.def})`);
+      } else {
+        aiNew.field = aiNew.field.map(c => c.instanceId === blocker.instanceId ? { ...c, dmg: blkResult.dmg } : c);
+        if (blkResult.dmg > 0) addLog(`🩸 ${blocker.name} weakened — ${blocker.def - blkResult.dmg} DEF left`);
+      }
+
+      if (atkResult.dead) {
+        const revived = resolvePlayerDeath(attacker, player.field);
+        if (revived) {
+          player.field = player.field.map(c => c.instanceId === attacker.instanceId
+            ? { ...revived, attacked: true }
+            : c);
+          addLog(`♻️ ${attacker.name} REVIVES!`);
+        } else {
+          player.field = player.field.filter(c => c.instanceId !== attacker.instanceId);
+          player.discard.push(attacker);
+          addLog(`💀 ${attacker.name} destroyed (took ${atkResult.dmg}/${attacker.def})`);
+        }
+      } else {
+        const newField = [...player.field];
+        const i = newField.findIndex(c => c.instanceId === attacker.instanceId);
+        if (i >= 0) newField[i] = { ...newField[i], attacked: true, dmg: atkResult.dmg };
+        player.field = newField;
+        if (atkResult.dmg > 0) addLog(`🩸 ${attacker.name} weakened — ${attacker.def - atkResult.dmg} DEF left`);
+      }
+    } else {
+      aiNew.life -= atkValue;
+      addLog(`💥 ${attacker.emoji} ${attacker.name} hits AI for ${atkValue} (AI: ${aiNew.life} life)`);
+      const newField = [...player.field];
+      const i = newField.findIndex(c => c.instanceId === attacker.instanceId);
+      if (i >= 0) newField[i] = { ...newField[i], attacked: true };
+      player.field = newField;
+    }
+
+    // Worthy Captain America: 2 direct damage to opponent when it attacks
+    if (attacker.id === 'av_wc') {
+      aiNew.life -= 2;
+      addLog(`🛡️ Worthy Cap: 2 direct damage to AI (AI: ${aiNew.life} life)`);
+    }
+
+    // Blackfire: when she attacks, gain permanent +4/+4 and a Shield Counter
+    if (attacker.id === 'tt_bf') {
+      const newField = [...player.field];
+      const i = newField.findIndex(c => c.instanceId === attacker.instanceId);
+      if (i >= 0) {
+        newField[i] = {
+          ...newField[i],
+          atk: newField[i].atk + 4,
+          def: newField[i].def + 4,
+          shieldCounters: (newField[i].shieldCounters || 0) + 1,
+        };
+        player.field = newField;
+        addLog(`🔥 Blackfire: +4/+4 (permanent) and gains a Shield Counter`);
+      }
+    }
+
+    if ((attacker.id === 'fl' || attacker.id === 'kf') && !attacker.flashSecondAttack) {
+      const newField = [...player.field];
+      const i = newField.findIndex(c => c.instanceId === attacker.instanceId);
+      if (i >= 0) newField[i] = { ...newField[i], attacked: false, flashSecondAttack: true };
+      player.field = newField;
+      addLog(`⚡ ${attacker.name} can attack again!`);
+    }
+
+    s.players[0] = player;
+    s.players[1] = aiNew;
+    setGameState(s);
+    checkWinner(s);
+  }
+
+  function resolveAICombat(blockerIdx, attackerIdx) {
+    const s = { ...gameState };
+    const player = { ...s.players[0] };
+    const ai = { ...s.players[1] };
+    const combat = { ...s.pendingCombat };
+    const attacker = combat.attackers[attackerIdx];
+
+    if (blockerIdx === -1) {
+      player.life -= attacker.atk;
+      addLog(`💥 🤖 ${attacker.emoji} ${attacker.name} hits you for ${attacker.atk} (You: ${player.life} life)`);
+    } else {
+      const blocker = player.field[blockerIdx];
+      const canBlockFlight = blocker.keywords?.includes('Flight') || blocker.keywords?.includes('Range') || blocker.id === 'nc';
+      if (attacker.keywords?.includes('Flight') && !canBlockFlight) {
+        addLog(`⚠️ ${blocker.name} can't block Flying`);
+        return;
+      }
+      if (blocker.id === 'nc' && attacker.keywords?.includes('Flight')) {
+        addLog(`😈 Nightcrawler teleports to intercept the Flying attacker`);
+      }
+      addLog(`🛡️ ${blocker.emoji} ${blocker.name} blocks 🤖 ${attacker.name}`);
+
+      if (blocker.id === 'av_wc') {
+        addLog(`🛡️ Worthy Cap blocks — gains a Shield Counter`);
+      }
+
+      let blockerAtk = blocker.atk;
+      let hawkgirlDefBonus = 0;
+      if (blocker.id === 'hg') {
+        blockerAtk += 1;
+        hawkgirlDefBonus = 3;
+        addLog(`🪶 Hawkgirl: +1 ATK/+3 DEF this combat`);
+      }
+
+      // Depleting-DEF: accumulate damage. Hawkgirl's +3 DEF this combat acts
+      // as extra capacity by softening the incoming hit.
+      const incomingToBlocker = Math.max(0, attacker.atk - hawkgirlDefBonus);
+      const blkResult = applyCombatDamage(blocker, incomingToBlocker, false);
+      const atkResult = applyCombatDamage(attacker, blockerAtk, false);
+
+      if (blkResult.dead) {
+        if ((blocker.shieldCounters || 0) > 0) {
+          player.field = player.field.map((c, i) =>
+            i === blockerIdx ? { ...c, shieldCounters: c.shieldCounters - 1 } : c);
+          addLog(`🛡️ ${blocker.name}'s Shield Counter absorbs the blow`);
+        } else {
+          const revived = resolvePlayerDeath(blocker, player.field);
+          if (revived) {
+            player.field = player.field.map((c, i) =>
+              i === blockerIdx ? { ...revived, attacked: false } : c);
+            addLog(`♻️ ${blocker.name} REVIVES!`);
+          } else {
+            player.field = player.field.filter((_, i) => i !== blockerIdx);
+            player.discard.push(blocker);
+            addLog(`💀 ${blocker.name} destroyed (took ${blkResult.dmg}/${blocker.def})`);
+          }
+        }
+      } else {
+        player.field = player.field.map((c, i) => {
+          if (i !== blockerIdx) return c;
+          const updated = { ...c, dmg: blkResult.dmg };
+          if (c.id === 'av_wc') updated.shieldCounters = (c.shieldCounters || 0) + 1;
+          return updated;
+        });
+        if (blkResult.dmg > 0) addLog(`🩸 ${blocker.name} weakened — ${blocker.def - blkResult.dmg} DEF left`);
+      }
+
+      if (atkResult.dead) {
+        addLog(`💀 ${attacker.name} destroyed (took ${atkResult.dmg}/${attacker.def})`);
+        const aiFieldIdx = ai.field.findIndex(c => c.instanceId === attacker.instanceId);
+        if (aiFieldIdx >= 0) {
+          ai.field.splice(aiFieldIdx, 1);
+          ai.discard.push(attacker);
+        }
+      } else {
+        ai.field = ai.field.map(c => c.instanceId === attacker.instanceId ? { ...c, dmg: atkResult.dmg } : c);
+      }
+    }
+
+    combat.attackers.splice(attackerIdx, 1);
+    s.players[0] = player;
+    s.players[1] = ai;
+    s.pendingCombat = combat.attackers.length > 0 ? combat : null;
+
+    if (!s.pendingCombat) {
+      addLog(`✅ AI combat resolved`);
+      finishAITurn(s);
+      return;
+    }
+
+    setGameState(s);
+    checkWinner(s);
+  }
+
+  function endAITurn() {
+    runAITurn();
+  }
+
+  // ============ MENU ============
+  if (screen === 'menu') {
+    return (
+      <div className="min-h-screen bg-stone-950 text-stone-100 p-6 flex flex-col items-center justify-center" style={{ fontFamily: 'Georgia, serif' }}>
+        <div className="max-w-2xl w-full">
+          <h1 className="text-6xl font-black tracking-tight mb-2 text-center" style={{ fontFamily: 'Impact, "Arial Black", sans-serif', letterSpacing: '-0.02em' }}>
+            <span className="text-amber-400">INFINITE</span>
+            <span className="text-red-500"> CLASH</span>
+          </h1>
+          <p className="text-center text-stone-400 mb-12 italic">Playtest Arena · v0.1</p>
+
+          <div className="space-y-6">
+            <div>
+              <label className="block text-sm uppercase tracking-widest text-stone-500 mb-2">Your Deck</label>
+              <div className="grid grid-cols-2 gap-2">
+                {Object.entries(DECKS).map(([k, d]) => (
+                  <button key={k} onClick={() => setPlayerDeck(k)}
+                    className={`p-4 rounded border-2 transition-all ${playerDeck === k ? 'border-amber-400 bg-stone-800' : 'border-stone-700 bg-stone-900 hover:border-stone-500'}`}>
+                    <div className="font-bold">{d.name}</div>
+                    <div className="text-xs text-stone-400 mt-1">{d.characters.length} chars · {d.equipment.length} equip · {d.spells.length} spells</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm uppercase tracking-widest text-stone-500 mb-2">AI Opponent</label>
+              <div className="grid grid-cols-2 gap-2">
+                {Object.entries(DECKS).map(([k, d]) => (
+                  <button key={k} onClick={() => setAiDeck(k)}
+                    className={`p-4 rounded border-2 transition-all ${aiDeck === k ? 'border-red-500 bg-stone-800' : 'border-stone-700 bg-stone-900 hover:border-stone-500'}`}>
+                    <div className="font-bold">{d.name}</div>
+                    <div className="text-xs text-stone-400 mt-1">{d.characters.length} chars · {d.equipment.length} equip · {d.spells.length} spells</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button onClick={startGame}
+              className="w-full p-4 bg-gradient-to-r from-amber-500 to-red-500 text-stone-950 font-black text-xl tracking-wider rounded hover:scale-[1.02] transition-transform">
+              ⚔️ BEGIN DUEL
+            </button>
+          </div>
+
+          <div className="mt-8 text-xs text-stone-600 text-center leading-relaxed">
+            40 life · d20 energy · 6 char field · CAS at ≤10 life<br/>
+            Phases: Draw → Build → Attack → Cleanup
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============ GAME ============
+  const player = gameState.players[0];
+  const ai = gameState.players[1];
+  const isPlayerTurn = gameState.currentPlayer === 0 && !gameState.pendingCombat;
+  const playerDeckInfo = DECKS[player.deckKey];
+  const aiDeckInfo = DECKS[ai.deckKey];
+
+  return (
+    <div className="min-h-screen bg-stone-950 text-stone-100 p-3" style={{ fontFamily: 'Georgia, serif' }}>
+      {winner && (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center">
+          <div className="bg-stone-900 border-2 border-amber-400 p-8 rounded text-center max-w-md">
+            <div className="text-6xl mb-4">{winner === 'You' ? '🏆' : '💀'}</div>
+            <div className="text-4xl font-black mb-4" style={{ fontFamily: 'Impact, sans-serif' }}>
+              {winner === 'You' ? 'VICTORY' : 'DEFEAT'}
+            </div>
+            <button onClick={() => setScreen('menu')} className="px-6 py-3 bg-amber-500 text-stone-950 font-bold rounded">
+              New Game
+            </button>
+          </div>
+        </div>
+      )}
+
+      {searchModal && (() => {
+        const seen = new Set();
+        const dedupedOptions = [];
+        for (const opt of searchModal.options) {
+          if (!seen.has(opt.card.id)) {
+            seen.add(opt.card.id);
+            dedupedOptions.push(opt);
+          }
+        }
+        return (
+          <div className="fixed inset-0 bg-black/80 z-40 flex items-center justify-center p-4">
+            <div className="bg-stone-900 border-2 border-amber-400 p-5 rounded max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+              <div className="text-lg font-bold mb-3 text-amber-300">{searchModal.title}</div>
+              <div className="flex flex-wrap gap-2">
+                {dedupedOptions.map((opt) => {
+                  const c = opt.card;
+                  const pickArg = opt.uid !== undefined ? opt.uid : opt.deckIdx;
+                  return (
+                    <div key={c.uid || c.id} onClick={() => searchModal.onPick(pickArg)}
+                      className="min-w-[140px] p-2 rounded border-2 border-stone-700 bg-stone-800 cursor-pointer hover:border-amber-400 hover:scale-105 transition-all">
+                      <div className="relative mb-1">
+                        <CardArt card={c} sizeClass="text-2xl" imgClass="w-full h-28 object-contain rounded bg-stone-950" />
+                        <div className="absolute top-1 right-1 text-xs px-1.5 py-0.5 bg-amber-500 text-stone-950 rounded font-bold shadow">{c.cost}⚡</div>
+                      </div>
+                      <div className="font-bold text-sm">{c.name}</div>
+                      {c.type === 'character' && <div className="text-xs text-stone-300">{c.atk} / {c.def}</div>}
+                      <div className="text-[10px] text-stone-400 mt-1 leading-tight">{c.text}</div>
+                    </div>
+                  );
+                })}
+              </div>
+              <button onClick={searchModal.onSkip} className="mt-4 px-4 py-2 bg-stone-700 text-stone-200 text-sm rounded hover:bg-stone-600">
+                Skip
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {targetModal && (
+        <div className="fixed inset-0 bg-black/80 z-40 flex items-center justify-center p-4">
+          <div className="bg-stone-900 border-2 border-amber-400 p-5 rounded max-w-3xl w-full">
+            <div className="text-lg font-bold mb-3 text-amber-300">{targetModal.title}</div>
+            <div className="flex flex-wrap gap-2">
+              {targetModal.targets.map(c => {
+                const isSelected = targetModal.multi && (targetModal.selected || []).includes(c.instanceId);
+                return (
+                  <div key={c.instanceId}
+                    onClick={() => {
+                      if (targetModal.multi) {
+                        const sel = targetModal.selected || [];
+                        if (sel.includes(c.instanceId)) {
+                          setTargetModal({ ...targetModal, selected: sel.filter(id => id !== c.instanceId) });
+                        } else if (sel.length < (targetModal.maxPicks || 99)) {
+                          setTargetModal({ ...targetModal, selected: [...sel, c.instanceId] });
+                        }
+                      } else {
+                        targetModal.onPick(c.instanceId);
+                      }
+                    }}
+                    className={`min-w-[110px] p-2 rounded border-2 cursor-pointer hover:scale-105 transition-all bg-stone-800
+                      ${isSelected ? 'border-amber-400 ring-2 ring-amber-400' : targetModal.opposing ? 'border-red-700 hover:border-red-400' : 'border-blue-700 hover:border-blue-400'}`}>
+                    <CardArt card={c} sizeClass="text-3xl" imgClass="w-full h-20 object-contain rounded mb-1 bg-stone-950" />
+                    <div className="font-bold text-sm text-center">{c.name}</div>
+                    <div className="text-xs text-center text-stone-300">{c.atk}/{c.def}</div>
+                  </div>
+                );
+              })}
+            </div>
+            {targetModal.multi && (
+              <div className="mt-4 flex gap-2">
+                <button
+                  onClick={() => targetModal.onConfirm(targetModal.selected || [])}
+                  disabled={!targetModal.selected || targetModal.selected.length === 0}
+                  className="px-4 py-2 bg-amber-500 text-stone-950 font-bold text-sm rounded hover:bg-amber-400 disabled:opacity-40">
+                  Done ({(targetModal.selected || []).length}/{targetModal.maxPicks})
+                </button>
+                <button onClick={() => { addLog('Skipped'); setTargetModal(null); }} className="px-4 py-2 bg-stone-700 text-stone-200 text-sm rounded">
+                  Skip
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {mergeModal && (
+        <div className="fixed inset-0 bg-black/80 z-40 flex items-center justify-center p-4">
+          <div className="bg-stone-900 border-2 border-amber-400 p-5 rounded max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="text-xl font-black mb-1 text-amber-300" style={{ fontFamily: 'Impact, sans-serif' }}>
+              ✨ MERGE SUMMON: {mergeModal.boss.emoji} {mergeModal.boss.name}
+            </div>
+            <div className="text-xs text-stone-400 mb-1">{mergeModal.boss.atk}/{mergeModal.boss.def} · Tier {mergeModal.boss.cost}</div>
+            <div className="text-xs text-stone-300 mb-3 italic">{mergeModal.boss.text}</div>
+
+            <div className="mb-3">
+              <div className="text-xs uppercase tracking-widest text-stone-400 mb-1">Mandatory: {mergeModal.boss.requires.mandatory.toUpperCase()}</div>
+              <div className="flex gap-2 flex-wrap">
+                {mergeModal.mandatoryOptions.map(c => (
+                  <div key={c.instanceId}
+                    onClick={() => setMergeModal({ ...mergeModal, mandatorySelected: c.instanceId })}
+                    className={`min-w-[100px] p-2 rounded border-2 cursor-pointer bg-stone-800
+                      ${mergeModal.mandatorySelected === c.instanceId ? 'border-amber-400 ring-2 ring-amber-400' : 'border-stone-600'}`}>
+                    <CardArt card={c} sizeClass="text-2xl" imgClass="w-full h-20 object-contain rounded mb-1 bg-stone-950" />
+                    <div className="text-xs font-bold text-center">{c.name}</div>
+                    <div className="text-xs text-center text-stone-400">Cost {c.cost}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mb-3">
+              <div className="text-xs uppercase tracking-widest text-stone-400 mb-1">
+                Extras: pick characters summing to <span className="text-amber-300 font-bold">at least {mergeModal.boss.requires.extraCostSum}</span>
+                {mergeModal.boss.requires.extraMustBeCost !== undefined && (
+                  <span className="text-amber-300"> (each must be cost {mergeModal.boss.requires.extraMustBeCost})</span>
+                )}
+                <span className="ml-2 text-stone-500">— current: {mergeModal.extrasSelected.reduce((a, id) => a + (mergeModal.extraOptions.find(c => c.instanceId === id)?.cost || 0), 0)}</span>
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                {mergeModal.extraOptions.map(c => {
+                  const sel = mergeModal.extrasSelected.includes(c.instanceId);
+                  return (
+                    <div key={c.instanceId}
+                      onClick={() => {
+                        const next = sel
+                          ? mergeModal.extrasSelected.filter(id => id !== c.instanceId)
+                          : [...mergeModal.extrasSelected, c.instanceId];
+                        setMergeModal({ ...mergeModal, extrasSelected: next });
+                      }}
+                      className={`min-w-[100px] p-2 rounded border-2 cursor-pointer bg-stone-800
+                        ${sel ? 'border-amber-400 ring-2 ring-amber-400' : 'border-stone-600'}`}>
+                      <CardArt card={c} sizeClass="text-2xl" imgClass="w-full h-20 object-contain rounded mb-1 bg-stone-950" />
+                      <div className="text-xs font-bold text-center">{c.name}</div>
+                      <div className="text-xs text-center text-stone-400">Cost {c.cost}</div>
+                    </div>
+                  );
+                })}
+                {mergeModal.extraOptions.length === 0 && <div className="text-stone-500 italic text-sm">No eligible extras</div>}
+              </div>
+            </div>
+
+            <div className="flex gap-2 mt-4">
+              <button onClick={confirmMergeSummon}
+                className="px-5 py-2 bg-amber-500 text-stone-950 font-bold rounded hover:bg-amber-400">
+                ✨ Merge Summon
+              </button>
+              <button onClick={() => setMergeModal(null)} className="px-4 py-2 bg-stone-700 text-stone-200 rounded">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="max-w-7xl mx-auto">
+        <div className="flex justify-between items-center mb-2 pb-2 border-b border-stone-800">
+          <div className="text-xs uppercase tracking-widest text-stone-500">
+            Turn {gameState.turn} · {gameState.phase} Phase · {isPlayerTurn ? 'Your Turn' : gameState.pendingCombat ? 'Block AI Attack' : 'AI Turn'}
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => { setMuted(m => !m); if (muted) { try { getAudioCtx(); } catch (e) {} } }}
+              className="text-xs text-stone-500 hover:text-stone-300"
+              title={muted ? 'Unmute' : 'Mute'}>
+              {muted ? '🔇 Sound off' : '🔊 Sound on'}
+            </button>
+            <button onClick={() => setScreen('menu')} className="text-xs text-stone-500 hover:text-stone-300">
+              ← Menu
+            </button>
+          </div>
+        </div>
+
+        <PlayerRow player={ai} deckInfo={aiDeckInfo} isAI={true} pendingCombat={gameState.pendingCombat} />
+
+        <div className="flex items-center gap-3 my-2">
+          <div className="flex-1 h-px bg-stone-800"></div>
+          <div className="text-xs uppercase tracking-widest text-stone-600">⚔ Battlefield ⚔</div>
+          <div className="flex-1 h-px bg-stone-800"></div>
+        </div>
+
+        <PlayerRow
+          player={player}
+          deckInfo={playerDeckInfo}
+          isAI={false}
+          onAttackerClick={(idx) => declareAttack(idx)}
+          pendingCombat={gameState.pendingCombat}
+          onBlockerClick={(idx) => {
+            if (gameState.pendingCombat) {
+              resolveAICombat(idx, 0);
+            }
+          }}
+          phase={gameState.phase}
+        />
+
+        {isPlayerTurn && gameState.phase === 'Build' && (() => {
+          const available = getAvailableBosses();
+          if (available.length === 0) return null;
+          return (
+            <div className="mt-3 p-3 bg-gradient-to-r from-amber-950/40 to-red-950/40 border border-amber-700 rounded">
+              <div className="text-xs uppercase tracking-widest text-amber-300 mb-2">✨ Merge Summon Available</div>
+              <div className="flex gap-2 flex-wrap">
+                {available.map(b => (
+                  <button key={b.id} onClick={() => openMergeSummon(b)}
+                    className="px-3 py-2 bg-stone-900 border-2 border-amber-500 rounded text-sm hover:bg-stone-800 hover:scale-105 transition-all text-left">
+                    <div className="font-bold">{b.emoji} {b.name}</div>
+                    <div className="text-xs text-stone-400">{b.atk}/{b.def} · Tier {b.cost}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
+        {isPlayerTurn && gameState.phase === 'Build' && player.field.some(c => c.id === 'av_rkt') && (
+          <div className="mt-2 p-2 bg-stone-900 border border-amber-700 rounded">
+            <div className="text-xs uppercase tracking-widest text-amber-300 mb-1">🔨 Rune-King Thor</div>
+            {player.field.filter(c => c.id === 'av_rkt').map(t => (
+              <button key={t.instanceId} onClick={() => runeKingThorAbility(t.instanceId)}
+                className="px-3 py-1.5 bg-stone-800 border border-amber-500 rounded text-xs hover:bg-stone-700">
+                Activate (discard 1 → keyword + 6/+6 EOT)
+              </button>
+            ))}
+          </div>
+        )}
+
+        {isPlayerTurn && gameState.phase === 'Build' && player.field.some(c => c.id === 'mm_fer') && (
+          <div className="mt-2 p-2 bg-stone-900 border border-amber-700 rounded">
+            <div className="text-xs uppercase tracking-widest text-amber-300 mb-1">👽 Fernus</div>
+            {player.field.filter(c => c.id === 'mm_fer').map(f => (
+              <button key={f.instanceId} onClick={() => repeatableStun(f.instanceId)}
+                disabled={f.stunAbilityUsedThisTurn || f.stunned > 0}
+                className="px-3 py-1.5 bg-stone-800 border border-amber-500 rounded text-xs hover:bg-stone-700 disabled:opacity-40">
+                {f.stunAbilityUsedThisTurn ? 'Used this turn' : 'Stun up to 2 (each turn)'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {isPlayerTurn && gameState.phase === 'Build' && player.field.some(c => c.id === 'tt_st') && (
+          <div className="mt-2 p-2 bg-stone-900 border border-amber-700 rounded">
+            <div className="text-xs uppercase tracking-widest text-amber-300 mb-1">⭐ Starro BB</div>
+            {player.field.filter(c => c.id === 'tt_st').map(f => (
+              <button key={f.instanceId} onClick={() => repeatableStun(f.instanceId)}
+                disabled={f.stunAbilityUsedThisTurn || f.stunned > 0}
+                className="px-3 py-1.5 bg-stone-800 border border-amber-500 rounded text-xs hover:bg-stone-700 disabled:opacity-40">
+                {f.stunAbilityUsedThisTurn ? 'Used this turn' : 'Stun up to 2 (each turn)'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {isPlayerTurn && gameState.phase === 'Build' && player.field.some(c => c.id === 'jg') && (
+          <div className="mt-2 p-2 bg-stone-900 border border-amber-700 rounded">
+            <div className="text-xs uppercase tracking-widest text-amber-300 mb-1">🔥 Jean Grey</div>
+            {player.field.filter(c => c.id === 'jg').map(f => (
+              <button key={f.instanceId} onClick={() => repeatableStun(f.instanceId)}
+                disabled={f.stunAbilityUsedThisTurn || f.stunned > 0}
+                className="px-3 py-1.5 bg-stone-800 border border-amber-500 rounded text-xs hover:bg-stone-700 disabled:opacity-40">
+                {f.stunAbilityUsedThisTurn ? 'Used this turn' : 'Stun 1 enemy (each turn)'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-3">
+          <div className="text-xs uppercase tracking-widest text-stone-500 mb-2">Your Hand ({player.hand.length})</div>
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {player.hand.map((c, i) => {
+              const minCost = (c.type === 'equipment' && c.discountFor !== undefined)
+                ? Math.min(c.cost, c.defaultCost ?? c.cost)
+                : c.cost;
+              const yourBuild = gameState.currentPlayer === 0 && gameState.phase === 'Build' && !gameState.pendingCombat;
+              const yourAttack = gameState.currentPlayer === 0 && gameState.phase === 'Attack';
+              const aiCombat = !!gameState.pendingCombat;
+              const canPlay = c.type === 'spell'
+                ? (yourBuild || yourAttack || aiCombat)
+                : yourBuild;
+              return (
+                <CardView key={c.uid} card={c} onClick={() => playCard(c, i)} playable={minCost <= player.energy && canPlay} />
+              );
+            })}
+            {player.hand.length === 0 && <div className="text-stone-600 italic text-sm">No cards in hand</div>}
+          </div>
+        </div>
+
+        <div className="mt-3 flex gap-2 items-center flex-wrap">
+          {isPlayerTurn && !gameState.pendingCombat && (
+            <button onClick={advancePhase} className="px-4 py-2 bg-amber-500 text-stone-950 font-bold rounded text-sm hover:bg-amber-400">
+              {gameState.phase === 'Cleanup' ? 'End Turn →' : 'Next Phase →'}
+            </button>
+          )}
+          {gameState.pendingCombat && (
+            <>
+              <div className="text-xs text-stone-300">
+                AI attacking with {gameState.pendingCombat.attackers.length}. Click your characters to block, or:
+              </div>
+              <button onClick={() => resolveAICombat(-1, 0)} className="px-4 py-2 bg-red-700 text-white font-bold rounded text-sm hover:bg-red-600">
+                Take {gameState.pendingCombat.attackers[0].atk} damage
+              </button>
+            </>
+          )}
+          {!isPlayerTurn && !gameState.pendingCombat && (
+            <button onClick={runAITurn} className="px-4 py-2 bg-stone-700 text-stone-100 font-bold rounded text-sm hover:bg-stone-600">
+              ▶ Run AI Turn
+            </button>
+          )}
+        </div>
+
+        {gameState.pendingCombat && (
+          <div className="mt-3 p-3 bg-red-950/40 border border-red-800 rounded">
+            <div className="text-xs uppercase tracking-widest text-red-400 mb-2">Incoming Attack</div>
+            <div className="flex gap-2">
+              {gameState.pendingCombat.attackers.map((a, i) => (
+                <div key={i} className={`p-2 border rounded text-xs ${i === 0 ? 'border-amber-400 bg-amber-950/30' : 'border-stone-700'}`}>
+                  <div className="text-lg">{a.emoji}</div>
+                  <div className="font-bold">{a.name}</div>
+                  <div>{a.atk}/{a.def}</div>
+                  {a.keywords?.length > 0 && <div className="text-stone-400">{a.keywords.join(', ')}</div>}
+                </div>
+              ))}
+            </div>
+            <div className="text-xs text-stone-400 mt-2">Resolving leftmost (highlighted) first.</div>
+          </div>
+        )}
+
+        <div className="mt-3 p-3 bg-stone-900 border border-stone-800 rounded max-h-40 overflow-y-auto text-xs space-y-1 font-mono">
+          {log.slice().reverse().map((l, i) => (
+            <div key={i} className={i === 0 ? 'text-amber-300' : 'text-stone-400'}>{l}</div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlayerRow({ player, deckInfo, isAI, onAttackerClick, onBlockerClick, pendingCombat, phase }) {
+  const lifePct = (player.life / 40) * 100;
+  const lifeColor = player.life <= 10 ? 'bg-red-500' : player.life <= 20 ? 'bg-amber-500' : 'bg-emerald-500';
+
+  return (
+    <div className={`p-3 rounded border ${isAI ? 'border-red-900/50 bg-red-950/10' : 'border-blue-900/50 bg-blue-950/10'}`}>
+      <div className="flex items-center justify-between mb-2 gap-3 flex-wrap">
+        <div className="flex items-center gap-3">
+          <div className="text-2xl">{isAI ? '🤖' : '🦸'}</div>
+          <div>
+            <div className="font-bold text-sm" style={{ color: deckInfo.accent }}>{isAI ? 'AI' : 'You'} · {deckInfo.name}</div>
+            <div className="text-xs text-stone-500">Deck: {player.deck.length} · Discard: {player.discard.length} · Hand: {player.hand.length}</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-4">
+          <div>
+            <div className="text-xs text-stone-500 uppercase tracking-wider">Life</div>
+            <div className="flex items-center gap-2">
+              <div className="w-32 h-3 bg-stone-800 rounded overflow-hidden">
+                <div className={`h-full ${lifeColor} transition-all`} style={{ width: `${lifePct}%` }}></div>
+              </div>
+              <div className="font-bold text-lg w-10 text-right">{player.life}</div>
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-stone-500 uppercase tracking-wider">Energy</div>
+            <div className="font-bold text-lg">⚡ {player.energy}/{player.maxEnergy}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1 min-h-[110px]">
+        {player.field.length === 0 && <div className="text-stone-700 italic text-sm self-center">Empty field</div>}
+        {player.field.map((c, i) => (
+          <FieldCard
+            key={c.instanceId}
+            card={c}
+            isAI={isAI}
+            onClick={() => {
+              if (isAI) return;
+              if (pendingCombat && onBlockerClick) {
+                onBlockerClick(i);
+              } else if (phase === 'Attack' && onAttackerClick) {
+                onAttackerClick(i);
+              }
+            }}
+            actionable={!isAI && ((pendingCombat) || (phase === 'Attack' && !c.attacked && !c.stunned))}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Detects whether a card should attempt to show full art.
+function hasCardArt(card) {
+  return !!card.art;
+}
+
+// Pure image element with emoji fallback. Calls onFail() if the image errors,
+// so the parent can switch to its text layout.
+function CardArt({ card, imgClass, sizeClass = 'text-3xl', onFail }) {
+  const [failed, setFailed] = useState(false);
+  if (card.art && !failed) {
+    return (
+      <img
+        src={card.art}
+        alt={card.name}
+        className={imgClass}
+        onError={() => { setFailed(true); if (onFail) onFail(); }}
+      />
+    );
+  }
+  return <div className={`${sizeClass} text-center mb-1`}>{card.emoji}</div>;
+}
+
+// Small overlay strip: live ATK/DEF only if modified vs the printed base,
+// plus active status badges. Used on top of full-art cards.
+function LiveOverlay({ card, baseAtk, baseDef }) {
+  const atkBonus = card.id === 'sm' ? 3 : 0;
+  const liveAtk = card.atk + atkBonus;
+  const damaged = (card.dmg || 0) > 0;
+  const remDef = card.def - (card.dmg || 0);
+  const statsChanged = (baseAtk !== undefined && (card.atk !== baseAtk || card.def !== baseDef)) || atkBonus > 0 || damaged;
+  const badges = [];
+  if (card.stunned > 0) badges.push(['STUN', 'bg-yellow-600']);
+  if (card.shieldCounters > 0) badges.push([`🛡×${card.shieldCounters}`, 'bg-blue-700']);
+  if (card.hasProtection) badges.push(['✴️', 'bg-fuchsia-700']);
+  if (card.reviveOnDeath || card.id === 'wv' || (card.id === 'xm_pfwv' && !card.pfwvUsedSelfRevive)) {
+    badges.push([card.id === 'wv' && card.wolverineStacks ? `♻️+${card.wolverineStacks}` : '♻️', 'bg-green-700']);
+  }
+  if (card.equips?.length > 0) badges.push([card.equips.map(e => e.emoji).join(''), 'bg-emerald-800']);
+  if (!statsChanged && badges.length === 0 && !card.attacked) return null;
+  return (
+    <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-0.5 p-1 bg-gradient-to-t from-black/85 to-transparent">
+      {statsChanged && (
+        <div className={`text-[11px] font-bold px-1 rounded bg-black/70 ${damaged ? 'text-red-400' : 'text-amber-300'}`}>
+          {liveAtk}/{remDef}{damaged ? ` (of ${card.def})` : ''}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-0.5 ml-auto">
+        {badges.map(([txt, color], i) => (
+          <span key={i} className={`text-[9px] px-1 rounded text-white ${color}`}>{txt}</span>
+        ))}
+        {card.attacked && <span className="text-[9px] px-1 rounded text-white bg-stone-700">used</span>}
+      </div>
+    </div>
+  );
+}
+
+function FieldCard({ card, isAI, onClick, actionable }) {
+  const [artFailed, setArtFailed] = useState(false);
+  const showArt = hasCardArt(card) && !artFailed;
+  const atkBonus = card.id === 'sm' ? 3 : 0;
+  const base = DECKS[Object.keys(DECKS).find(k =>
+    [...DECKS[k].characters, ...(DECKS[k].bosses || [])].some(c => c.id === card.id)
+  ) || 'JL'];
+  const baseCard = base && [...base.characters, ...(base.bosses || [])].find(c => c.id === card.id);
+
+  if (showArt) {
+    return (
+      <div
+        onClick={onClick}
+        className={`relative min-w-[100px] w-[100px] rounded border-2 overflow-hidden transition-all ${isAI ? 'border-red-900' : 'border-blue-900'} ${card.attacked ? 'opacity-60' : ''} ${card.stunned > 0 ? 'opacity-60 border-yellow-700' : ''} ${actionable ? 'cursor-pointer hover:border-amber-400 hover:scale-105' : ''}`}>
+        <CardArt
+          card={card}
+          imgClass="w-full h-[140px] object-cover object-top bg-stone-950"
+          onFail={() => setArtFailed(true)}
+        />
+        <LiveOverlay card={card} baseAtk={baseCard?.atk} baseDef={baseCard?.def} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onClick={onClick}
+      className={`min-w-[100px] p-2 rounded border-2 text-center text-xs transition-all ${isAI ? 'border-red-900 bg-stone-900' : 'border-blue-900 bg-stone-900'} ${card.attacked ? 'opacity-50' : ''} ${card.stunned > 0 ? 'opacity-50 border-yellow-700' : ''} ${actionable ? 'cursor-pointer hover:border-amber-400 hover:scale-105' : ''}`}>
+      <div className="text-3xl text-center mb-1">{card.emoji}</div>
+      <div className="font-bold leading-tight">{card.name}</div>
+      <div className="text-stone-300 mt-1">
+        {card.atk}{atkBonus ? `+${atkBonus}` : ''} / <span className={(card.dmg || 0) > 0 ? 'text-red-400' : ''}>{card.def - (card.dmg || 0)}</span>
+      </div>
+      {card.keywords?.length > 0 && (
+        <div className="text-[10px] text-stone-500 mt-1 leading-tight">{card.keywords.join('·')}</div>
+      )}
+      {card.hasProtection && (
+        <div className="text-[10px] text-fuchsia-400 mt-1">✴️ Protected</div>
+      )}
+      {card.equips?.length > 0 && (
+        <div className="text-[10px] text-emerald-400 mt-1 leading-tight">
+          {card.equips.map(e => e.emoji).join(' ')}
+        </div>
+      )}
+      {card.shieldCounters > 0 && (
+        <div className="text-[10px] text-blue-300 mt-1">🛡 ×{card.shieldCounters}</div>
+      )}
+      {card.reviveOnDeath && (
+        <div className="text-[10px] text-green-400 mt-1">♻️ Revive</div>
+      )}
+      {card.id === 'wv' && (
+        <div className="text-[10px] text-green-400 mt-1">♻️ Regen{card.wolverineStacks ? ` +${card.wolverineStacks}` : ''}</div>
+      )}
+      {card.id === 'xm_pfwv' && !card.pfwvUsedSelfRevive && (
+        <div className="text-[10px] text-green-400 mt-1">♻️ Phoenix Revive</div>
+      )}
+      {card.stunned > 0 && <div className="text-yellow-500 text-[10px] mt-1">STUNNED</div>}
+      {card.attacked && <div className="text-stone-600 text-[10px] mt-1">attacked</div>}
+    </div>
+  );
+}
+
+function CardView({ card, onClick, playable }) {
+  const [artFailed, setArtFailed] = useState(false);
+  const showArt = hasCardArt(card) && !artFailed;
+  const typeColor = card.type === 'character' ? 'border-blue-700' : card.type === 'equipment' ? 'border-emerald-700' : 'border-purple-700';
+
+  if (showArt) {
+    return (
+      <div
+        onClick={onClick}
+        className={`relative min-w-[140px] w-[140px] rounded border-2 overflow-hidden ${typeColor} transition-all ${playable ? 'cursor-pointer hover:border-amber-400 hover:scale-105 hover:shadow-lg' : 'opacity-60'}`}>
+        <CardArt
+          card={card}
+          imgClass="w-full h-[200px] object-cover object-top bg-stone-950"
+          onFail={() => setArtFailed(true)}
+        />
+        {!playable && (
+          <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+            <span className="text-[10px] text-stone-300 bg-black/70 px-2 py-0.5 rounded">unplayable now</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onClick={onClick}
+      className={`min-w-[140px] p-2 rounded border-2 ${typeColor} bg-stone-900 transition-all ${playable ? 'cursor-pointer hover:border-amber-400 hover:scale-105 hover:shadow-lg' : 'opacity-60'}`}>
+      <div className="relative mb-1">
+        <div className="text-2xl text-center mb-1">{card.emoji}</div>
+        <div className="absolute top-1 right-1 text-xs px-1.5 py-0.5 bg-amber-500 text-stone-950 rounded font-bold shadow">{card.cost}⚡</div>
+      </div>
+      <div className="font-bold text-sm leading-tight">{card.name}</div>
+      <div className="text-[10px] text-stone-500 uppercase tracking-wider mt-1">{card.type}</div>
+      {card.type === 'character' && (
+        <div className="text-xs text-stone-300 mt-1">{card.atk} / {card.def}</div>
+      )}
+      {card.keywords?.length > 0 && (
+        <div className="text-[10px] text-amber-500 mt-1">{card.keywords.join(' · ')}</div>
+      )}
+      <div className="text-[10px] text-stone-400 mt-1 leading-tight line-clamp-3">{card.text}</div>
+    </div>
+  );
+}
+const root = ReactDOM.createRoot(document.getElementById("root")); root.render(<InfiniteClash />);</script></body></html>
