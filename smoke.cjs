@@ -28,6 +28,7 @@ const { resolve, extname } = require('node:path');
     for (const [name,opts] of variants) {
       const context = await browser.newContext(opts);
       const page = await context.newPage({ viewport: opts.viewport });
+      page.setDefaultTimeout(3500);
       const errors = [];
       page.on('pageerror', e=>errors.push(e.message));
       page.on('response', r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
@@ -134,6 +135,80 @@ const { resolve, extname } = require('node:path');
       await page.getByRole('button',{name:/Batman – Final Armor/}).click();
       await page.locator('#own .unit').filter({hasText:'Batman – Final Armor'}).waitFor();
       assert.equal(await page.locator('#own .unit').count(),1);
+      // Reproduce both reports through the board controls.
+      await page.evaluate(()=>{
+        window.testCard=n=>{const t=official.find(row=>row[0]===n);return {name:t[0],cost:t[1],atk:t[2],def:t[3],kw:t[4],damage:0,tap:false}};
+        start();
+        p[0].field=[testCard('Martian Manhunter'),testCard('The Flash'),null,null,null,null];
+        p[1].field.fill(null);
+        p[1].energy=0;
+        render();
+      });
+      await page.getByRole('button',{name:/Fernus.*Martian Manhunter/}).click();
+      const pyro=page.getByRole('button',{name:/^Pyroclasm/});
+      await pyro.waitFor();
+      assert.equal(await page.getByRole('dialog',{name:/^Pyroclasm/}).count(),0,'summoning must not use Pyroclasm');
+      assert(await pyro.isDisabled(),'no valid targets yet');
+      assert.match(await pyro.textContent(),/No targets/);
+      await page.evaluate(()=>{
+        p[1].field=[testCard('Batman'),testCard('Hawkgirl'),testCard('Wonder Woman'),null,null,null];
+        render();
+      });
+      assert(await pyro.isEnabled(),'same-turn targets enable the action');
+      assert((await pyro.boundingBox()).height>=44);
+      await pyro.click();
+      await page.getByRole('button',{name:'Done / Skip'}).click();
+      assert(await pyro.isEnabled(),'canceling with no targets chosen leaves the ability ready');
+      await pyro.click();
+      await page.getByRole('button',{name:/Batman · Cost 1/}).click();
+      await page.getByRole('button',{name:/Hawkgirl · Cost 2/}).click();
+      assert.deepEqual(await page.evaluate(()=>p[1].field.slice(0,3).map(c=>!!c.lock)),[true,true,false]);
+      assert(await pyro.isDisabled(),'once per turn');
+      await page.evaluate(()=>{phase='Cleanup'; render()});
+      await page.getByRole('button',{name:'Next round'}).click();
+      assert(await pyro.isEnabled(),'available again next turn');
+      await page.evaluate(()=>{
+        start();
+        p[0].field=[testCard('Wonder Woman'),testCard('Martian Manhunter'),null,null,null,null];
+        p[1].field=[testCard('Batman'),testCard('Hawkgirl'),null,null,null,null];
+        p[1].energy=0;
+        initiative=0;
+        render();
+      });
+      await page.getByRole('button',{name:/Anti-Crisis Wonder Woman.*Wonder Woman/}).click();
+      assert.equal(await page.locator('#enemy .unit.phased:disabled').count(),2);
+      await page.getByRole('button',{name:'Pass'}).click();
+      await page.locator('#own .unit').filter({hasText:'Anti-Crisis Wonder Woman'}).click();
+      await page.getByRole('button',{name:'Confirm combat'}).click();
+      assert.equal(await page.evaluate(()=>p[1].life),22,'phased enemies cannot auto-block');
+      assert.deepEqual(await page.evaluate(()=>attackers),[],'AI cannot attack with phased enemies');
+      await page.getByRole('button',{name:'Confirm combat'}).click();
+      await page.getByRole('button',{name:'Next round'}).click();
+      assert.equal(await page.locator('#enemy .unit.phased').count(),0,'phasing expires on the next round');
+      await page.evaluate(()=>{
+        // Opponent phases our board: verify our blockers and attackers too.
+        start();p[0].field=[testCard('Batman'),null,null,null,null,null];
+        p[1].field=[testCard('Wonder Woman'),testCard('Martian Manhunter'),null,null,null,null];
+        merge(1,p[1].extra.find(b=>b[0]==='Anti-Crisis Wonder Woman'));
+        initiative=1;beginAttack(1);
+      });
+      const phased=page.locator('#own .unit.phased');
+      assert(await phased.isDisabled());
+      assert.equal(await page.evaluate(()=>canBlock(p[1].field[0],p[0].field[0])),false);
+      await page.getByRole('button',{name:'Confirm combat'}).click();
+      assert.equal(await page.evaluate(()=>p[0].life),22);
+      assert.equal(await page.locator('#own .unit.phased:disabled').count(),1);
+      assert.deepEqual(await page.evaluate(()=>attackers),[]);
+      // Even if an old selection survived in state, phasing must stop it
+      // at damage resolution rather than only hiding the control.
+      assert.deepEqual(await page.evaluate(()=>{
+        let a=testCard('Batman'),b=testCard('Hawkgirl');
+        start();p[0].field=[a,null,null,null,null,null];p[1].field=[b,null,null,null,null,null];
+        initiative=0;attSide=0;a.tap=true;a.phasedUntil=round;attackers=[0];blocks={0:0};
+        resolve();const whileAttackerPhased=[p[1].life,b.damage];
+        a.phasedUntil=round-1;b.phasedUntil=round;attSide=0;attackers=[0];blocks={0:0};
+        resolve();return [whileAttackerPhased,[p[1].life,b.damage]];
+      }),[[40,0],[39,0]]);
       assert.deepEqual(errors,[]);
       console.log(name+': passed');
       await context.close();
