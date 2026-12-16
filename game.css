@@ -63,3 +63,90 @@ body{min-height:100dvh}main{padding:8px 8px calc(168px + env(safe-area-inset-bot
   }
   #hand button .hand-face .art{height:98px}
 }
+
+/* Art-first hand tiles. Full rules stay in the separate inspector. */
+#hand button .hand-face{
+  --plate:#9fb8d4;
+  position:absolute;inset:0;display:block;padding:0;overflow:hidden;
+  border:1px solid var(--plate);border-radius:9px;isolation:isolate;
+  background:linear-gradient(145deg,#213f69,#111d35 55%,#071326);
+  color:#f7f5ec;pointer-events:none;
+}
+#hand button.equipment .hand-face{--plate:#b7bcc5;background:linear-gradient(145deg,#58636f,#202632)}
+#hand button.fast .hand-face{--plate:#e8a2a9;background:linear-gradient(145deg,#8d3047,#401525)}
+#hand button .hand-art{
+  display:grid;place-items:center;position:absolute;inset:2px 2px 12%;
+  overflow:hidden;border-radius:6px;
+}
+#hand button .hand-art::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,#09162566,transparent 36%,transparent 62%,#050914 100%);
+}
+#hand button .hand-portrait{
+  /* Source files are full cards; crop out their printed frame and rules. */
+  position:absolute;top:-17%;left:-15%;width:130%;height:auto;max-width:none;
+}
+#hand button .hand-emblem{
+  font:bold clamp(36px,7vw,84px)/1 system-ui;color:#fff3f3cc;
+  text-shadow:0 0 28px #ffcce177;
+}
+#hand button .hand-cost,#hand button .hand-stats,#hand button .hand-type{
+  position:absolute;top:4%;z-index:1;
+  font:bold clamp(10px,1.2vw,17px)/1 system-ui;
+  text-shadow:0 1px 2px #03070f;
+}
+#hand button .hand-cost{
+  display:grid;place-items:center;left:5%;width:1.62em;height:1.62em;
+  border:1px solid #b1ddff;border-radius:50%;
+  background:radial-gradient(circle at 28% 22%,#75c0ff,#2166b0 48%,#102850);
+  box-shadow:0 1px 5px #000,0 0 5px #6cbaff77;
+}
+#hand button .hand-stats,#hand button .hand-type{
+  right:4%;display:flex;gap:4px;padding:3px 5px;border:1px solid #f4c980;
+  border-radius:5px;background:linear-gradient(#73482c,#34201d);color:#fff5dd;
+}
+#hand button .hand-stats small{
+  display:block;margin-top:2px;color:inherit;font-size:.51em;font-weight:800;
+  line-height:1;letter-spacing:.035em;
+}
+#hand button .hand-type{
+  font-size:clamp(7px,.9vw,12px);text-transform:uppercase;letter-spacing:.045em;
+}
+#hand button .hand-name{
+  position:absolute;z-index:1;inset:auto 0 0;min-height:22%;display:grid;
+  place-items:center;padding:3px 3px 4px;border-top:1px solid #e4c88988;
+  background:linear-gradient(180deg,#152b44,#071326);
+  color:#fff0c3;font:italic 900 clamp(10px,1.5vw,19px)/1 system-ui;
+  text-transform:uppercase;letter-spacing:-.025em;text-shadow:0 2px 3px #000;
+}
+#hand button.fast .hand-name{background:linear-gradient(#63283d,#29101d)}
+#hand button.equipment .hand-name{background:linear-gradient(#4c5768,#1d2431)}
+#hand button[data-playable="true"] .hand-face{
+  border-color:#9fffd1;box-shadow:inset 0 0 0 1px #65e8aacc,0 0 13px #65e8aa7f;
+}
+#hand button[data-playable="false"] .hand-face{opacity:.94}
+@media (max-width:900px), (pointer:coarse){
+  #handPanel,#handPanel.active-zone{background:linear-gradient(180deg,#091525ef,#090f1c 48%);padding-top:6px}
+  #hand{
+    --tile-w:clamp(60px, calc((100vw - 52px) / 4), 104px);
+    align-items:center;min-height:calc(var(--tile-w)*1.29 + 24px);
+    padding-block:10px 12px;
+  }
+  #hand:not(:has(>button:nth-child(5))){justify-content:center}
+  #hand button,#hand button:hover,#hand button:focus-visible{
+    flex:0 0 var(--tile-w);width:var(--tile-w);
+    height:calc(var(--tile-w)*1.29);min-height:0;padding:0;border:0;
+    background:none;box-shadow:none;overflow:visible;opacity:1;
+  }
+  #hand button .hand-stats,#hand button .hand-type{padding:2px 3px}
+  #hand button .hand-cost,#hand button .hand-stats{font-size:11px}
+  #hand button .hand-name{padding-inline:2px}
+}
+@media (min-width:901px) and (pointer:fine){
+  #hand button,#hand button:hover,#hand button:focus-visible{
+    height:calc(var(--cw)*1.36);min-height:calc(var(--cw)*1.36);
+  }
+  #hand button:hover .hand-face,#hand button:focus-visible .hand-face{
+    overflow:hidden;min-height:0;height:auto;
+  }
+}
