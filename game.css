@@ -151,14 +151,10 @@ body{min-height:100dvh}main{padding:8px 8px calc(168px + env(safe-area-inset-bot
   }
 }
 
-/* Keep the activated ability in the turn bar, clear of the floating hand. */
-#buildAbilities:not([hidden]){display:flex;flex:1 1 100%;flex-wrap:wrap;gap:6px}
-#buildAbilities .pyroclasm{
-  display:block;min-width:115px;min-height:44px;
-  padding:4px;background:linear-gradient(130deg,#783938,#39233b);
-  border-color:#d49064;font-weight:800;text-align:center;overflow-wrap:anywhere;
+.arena .unit .ability-chip{
+  display:inline-block;margin-top:4px;padding:3px 5px;border:1px solid #d49064;
+  border-radius:5px;background:#482938;color:#ffe3b9;font-weight:bold;
 }
-#buildAbilities .pyroclasm small{display:block;color:#d7bfd1;font-size:.86em;font-weight:400}
 .arena .unit.phased{
   opacity:.57;cursor:default;border-style:dashed;filter:saturate(.4);
 }
