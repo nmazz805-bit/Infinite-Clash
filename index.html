@@ -1,17 +1,17 @@
 <!doctype html><html lang="en">
 <head>
-<meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Infinite Clash v0.12</title><link rel="stylesheet" href="game.css">
+<meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Infinite Clash v0.12.1</title><link rel="stylesheet" href="game.css?v=0.12.1">
 </head>
 <dialog id="preview" onclick="this.close()"><img id="large"><p>Click to close</p></dialog>
 <dialog id="searchDialog"><h3>League Assemble — choose a character</h3><div id="searchChoices" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:55vh;overflow:auto"></div><p><button onclick="this.closest('dialog').close()">Cancel (no energy spent)</button></p></dialog>
 <dialog id="equipDialog"><h3 id="equipTitle"></h3><div id="equipChoices" style="display:grid;gap:8px"></div><p><button onclick="this.closest('dialog').close()">Cancel (no energy spent)</button></p></dialog>
 <dialog id="resultDialog" aria-labelledby="resultTitle"><small>INFINITE CLASH · MATCH COMPLETE</small><h2 id="resultTitle"></h2><p id="resultDetail"></p><button class="replay" onclick="this.closest('dialog').close();start()">Play Again</button><button onclick="this.closest('dialog').close()">View Battlefield</button></dialog><body>
-<main><header><h1>INFINITE <span>CLASH</span></h1><button onclick="start()">New match</button></header><small>v0.12 · Watchtower arena · Justice League mirror match</small><div class="arena"><h3 id="enemyStats"></h3><div id="enemy" class="field enemy"></div><div class="bar"><strong id="phase"></strong><span id="turnStatus" role="status" aria-live="polite"></span><span id="hint"></span><button id="next" onclick="advance()"></button></div><div id="own" class="field"></div><h3 id="ownStats"></h3></div><section id="handPanel"><h3>Your hand</h3><div id="hand" class="hand"></div></section><section id="mergePanel" hidden><h3>Available Merge Summons</h3><div id="extra" class="hand"></div></section><details class="battleLog"><summary>Battle log</summary><div id="log"></div></details>
+<main><header><h1>INFINITE <span>CLASH</span></h1><button onclick="start()">New match</button></header><small>v0.12.1 · Watchtower arena · Justice League mirror match</small><div class="arena"><h3 id="enemyStats"></h3><div id="enemy" class="field enemy"></div><div class="bar"><strong id="phase"></strong><span id="turnStatus" role="status" aria-live="polite"></span><span id="hint"></span><button id="next" onclick="advance()"></button></div><div id="own" class="field"></div><h3 id="ownStats"></h3></div><section id="handPanel"><h3>Your hand</h3><div id="hand" class="hand"></div></section><section id="mergePanel" hidden><h3>Available Merge Summons</h3><div id="extra" class="hand"></div></section><details class="battleLog"><summary>Battle log</summary><div id="log"></div></details>
 </main>
 <dialog id="mobileInspect" aria-labelledby="inspectTitle">
-<h2 id="inspectTitle"></h2><p id="inspectDetail"></p><p id="inspectStatus"></p>
+<h2 id="inspectTitle"></h2><img id="inspectArt" alt="" hidden><p id="inspectDetail"></p><p id="inspectStatus"></p>
 <div class="inspectActions"><button id="mobileClose" type="button" autofocus>Close</button><button id="mobilePlay" type="button">Play</button></div>
 </dialog>
-<script src="game.js"></script>
+<script src="game.js?v=0.12.1"></script>
 </body>
 </html>

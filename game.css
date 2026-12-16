@@ -26,3 +26,40 @@ body{min-height:100dvh}main{padding:8px 8px calc(168px + env(safe-area-inset-bot
   .field{grid-template-columns:repeat(6,minmax(0,1fr))}
   #hand button,#hand button:hover,#hand button:focus-visible{height:112px;min-height:112px}
 }
+
+/* Keep the desktop hit area fixed. Only the card face moves on hover. */
+#inspectArt:not([hidden]){
+  display:block;object-fit:contain;max-width:100%;height:min(28dvh,190px);
+  margin:8px auto;border-radius:8px;
+}
+@media (min-width:901px) and (pointer:fine){
+  main{padding-bottom:285px}
+  #hand{padding:24px 18px 50px}
+  #hand button,#hand button:hover,#hand button:focus-visible{
+    height:206px;min-height:206px;padding:0;border:0;background:none;
+    box-shadow:none;overflow:visible;transform:none;transition:none;opacity:1;
+  }
+  #hand button .hand-face{
+    position:absolute;inset:0;display:block;padding:8px;overflow:hidden;
+    pointer-events:none;border:1px solid #8aa9ce;border-radius:10px;
+    background:linear-gradient(145deg,#345477,#111e34);
+    box-shadow:-4px 5px 12px #000a;transform-origin:50% 100%;
+    transform:translateY(var(--drop,0px)) rotate(var(--angle,0deg));
+    transition:transform .2s ease,box-shadow .2s ease;
+  }
+  #hand button.equipment .hand-face{background:linear-gradient(145deg,#747d87,#303640)}
+  #hand button.fast .hand-face{background:linear-gradient(145deg,#a83a49,#531724)}
+  #hand button[data-playable="false"] .hand-face{opacity:.83}
+  #hand button[data-playable="true"] .hand-face{
+    border-color:#9af5c2;box-shadow:0 0 13px #63e8a35e,-4px 5px 12px #000a;
+  }
+  #hand button:hover .hand-face,#hand button:focus-visible .hand-face{
+    height:max-content;min-height:206px;overflow:visible;opacity:1;
+    transform:translateY(-60px) scale(1.26);
+    box-shadow:0 0 25px #b9d8ff99,0 10px 30px #000c;
+  }
+  #hand button:hover::after{
+    content:"";position:absolute;inset:-140px 0 0;z-index:1;
+  }
+  #hand button .hand-face .art{height:98px}
+}

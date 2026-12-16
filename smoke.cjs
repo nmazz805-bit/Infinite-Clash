@@ -8,7 +8,8 @@ const { resolve, extname } = require('node:path');
   const root = __dirname;
   const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.jpg':'image/jpeg'};
   const server = createServer(async (req, res) => {
-    const name = resolve(root, '.' + (req.url === '/' ? '/index.html' : req.url));
+    const path = new URL(req.url, 'http://localhost').pathname;
+    const name = resolve(root, '.' + (path === '/' ? '/index.html' : path));
     if (!name.startsWith(root + '/')) return res.writeHead(404).end();
     try { res.writeHead(200, {'Content-Type': types[extname(name)] || 'application/octet-stream'}).end(await readFile(name)); }
     catch { res.writeHead(404).end(); }
@@ -30,9 +31,26 @@ const { resolve, extname } = require('node:path');
       const errors = [];
       page.on('pageerror', e=>errors.push(e.message));
       page.on('response', r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
+      await page.addInitScript(() => { Math.random = () => 0.4; });
       await page.goto(url);
-      assert.equal(await page.locator('#hand button').count(),7);
+      assert.equal(await page.locator('#hand button').count(),5);
       assert.match(await page.locator('#ownStats').textContent(), /40 LIFE/);
+      assert.deepEqual(await page.evaluate(()=>p.map(x=>x.deck.length)),[35,35]);
+      assert.deepEqual(await page.evaluate(()=>p.map(x=>x.hand.length)),[5,5]);
+      assert.match(await page.locator('#log').textContent(),/both players start with 5 cards/);
+      // Advance through two complete rounds via the real controls. No AI plays
+      // in this fixture, so deck sizes isolate the normal draw from abilities.
+      for(let targetRound=2;targetRound<=3;targetRound++){
+        for(let i=0;i<5 && (await page.evaluate(()=>round))<targetRound;i++){
+          await page.evaluate(()=>{p[1].energy=0;});
+          await page.locator('#next').click();
+        }
+        assert.equal(await page.evaluate(()=>round),targetRound);
+        assert.equal(await page.locator('#hand button').count(),4+targetRound);
+        assert.deepEqual(await page.evaluate(()=>p.map(x=>x.deck.length)),[36-targetRound,36-targetRound]);
+      }
+      await page.getByRole('button',{name:'New match'}).click();
+      assert.equal(await page.locator('#hand button').count(),5);
       const app = await page.evaluate(() => {
         const grid = getComputedStyle(document.querySelector('#own')).gridTemplateColumns.split(' ');
         const hand=document.querySelector('#hand');
@@ -53,13 +71,19 @@ const { resolve, extname } = require('node:path');
       const superman=page.getByRole('button',{name:/^(inspect|play) Superman$/i});
       if(name==='desktop'){
         assert(await superman.isDisabled());
-        let before=await batman.boundingBox();
-        await page.mouse.move(before.x+before.width/2,before.y+before.height*0.7);
-        await page.waitForTimeout(230);
-        const transform=await batman.evaluate(el=>getComputedStyle(el).transform);
-        assert(transform.includes('1.17'), 'desktop hover enlarges card: '+transform);
-        await batman.focus();
-        await page.keyboard.press('Enter');
+        const face=batman.locator('.hand-face');
+        const before=await face.boundingBox();
+        const hit=await batman.boundingBox();
+        const point={x:hit.x+hit.width/2,y:hit.y+hit.height*.7};
+        await page.mouse.move(point.x,point.y);
+        await page.waitForTimeout(260);
+        const after=await face.boundingBox();
+        assert(after.y < before.y-45 && after.width > hit.width*1.20, 'desktop card lifts and enlarges');
+        const stillHovered=await batman.evaluate(el=>el.matches(':hover'));
+        assert(stillHovered,'lift must not move the click target');
+        await page.mouse.move(point.x,after.y+28);
+        assert(await batman.evaluate(el=>el.matches(':hover')),'raised card stays clickable');
+        await page.mouse.click(point.x,after.y+28);
       } else {
         if(name==='touch portrait')assert(app.scrolls);
         assert(!(await superman.isDisabled()));
@@ -67,6 +91,7 @@ const { resolve, extname } = require('node:path');
         const modal=page.getByRole('dialog',{name:'Superman'});
         await modal.waitFor();
         assert.match(await modal.textContent(),/Needs 6 energy/);
+        assert(await modal.locator('#inspectArt').isVisible());
         assert(await modal.getByRole('button',{name:/play/i}).isDisabled());
         await modal.getByRole('button',{name:'Close'}).click();
         if(opts.hasTouch) await batman.tap(); else await batman.click();
@@ -81,7 +106,7 @@ const { resolve, extname } = require('node:path');
       await page.locator('#next').click();
       await page.waitForFunction(()=>phase!=='Build');
       await page.getByRole('button',{name:'New match'}).click();
-      assert.equal(await page.locator('#hand button').count(),7);
+      assert.equal(await page.locator('#hand button').count(),5);
       await page.evaluate(()=>{
         const entry=n=>{const t=official.find(row=>row[0]===n);return {name:t[0],cost:t[1],atk:t[2],def:t[3],kw:t[4],damage:0,tap:false}};
         p[0].field=[entry('Batman'),entry('Hawkgirl'),entry('The Flash'),null,null,null];

@@ -3,8 +3,8 @@ let p,round,initiative,phase,attSide,attackers,blocks,chosen,logs,over,passes;co
 function player(side){return {life:40,energy:1,deck:shuffle([...official.flatMap(t=>Array(4).fill(t)),...extras.flatMap(t=>Array(3).fill(t))].map(t=>({name:t[0],cost:t[1],atk:t[2],def:t[3],kw:t[4],damage:0,tap:false}))),extra:bosses.slice(),hand:[],field:Array(6).fill(null),discard:[]}}
 function log(s){logs.unshift(s)}
 function draw(x){if(x.deck.length)x.hand.push(x.deck.pop())}
-function start(){if($('resultDialog').open)$('resultDialog').close();resultShown=false;p=[player(0),player(1)];round=1;initiative=Math.random()<.5?0:1;logs=[];over=false;attackers=[];blocks={};chosen=null;p.forEach(x=>{for(let i=0;i<6;i++)draw(x)});log((initiative?'Computer takes':'You take')+' the first turn this round.');begin()}
-function begin(){p.forEach(x=>{draw(x);x.energy=Math.min(round,20)+(x.nextEnergy||0);x.nextEnergy=0});phase='Build';passes=0;log('Round '+round+': both players draw.');if(initiative===1)aiBuild();render()}let pending=[];function choose(s,opts,label,cb,multi=1){if(!opts.length)return;if(s){opts.slice(0,multi).forEach(cb);return}pending.push({opts,label,cb,multi});}
+function start(){if($('resultDialog').open)$('resultDialog').close();resultShown=false;p=[player(0),player(1)];round=1;initiative=Math.random()<.5?0:1;logs=[];over=false;attackers=[];blocks={};chosen=null;p.forEach(x=>{for(let i=0;i<5;i++)draw(x)});log((initiative?'Computer takes':'You take')+' the first turn this round.');begin(false)}
+function begin(drawForRound=true){p.forEach(x=>{if(drawForRound)draw(x);x.energy=Math.min(round,20)+(x.nextEnergy||0);x.nextEnergy=0});phase='Build';passes=0;log('Round '+round+(drawForRound?': both players draw 1 card.':': both players start with 5 cards.'));if(initiative===1)aiBuild();render()}let pending=[];function choose(s,opts,label,cb,multi=1){if(!opts.length)return;if(s){opts.slice(0,multi).forEach(cb);return}pending.push({opts,label,cb,multi});}
 function drain(done){if(!pending.length){done();return}let {opts,label,cb,multi}=pending.shift();let d=document.createElement('dialog');d.style.cssText='max-width:85vw;background:#18263b;color:white;border:1px solid #789;padding:20px';let h=document.createElement('h3');h.textContent=label;d.append(h);let count=0;function finish(){d.close();d.remove();drain(done)}for(let v of opts){let b=document.createElement('button');b.textContent=v.name+' · Cost '+v.cost;b.onclick=()=>{cb(v);b.disabled=true;if(++count>=multi)finish()};d.append(b)}let cancel=document.createElement('button');cancel.textContent='Done / Skip';cancel.onclick=finish;d.append(cancel);d.oncancel=e=>{e.preventDefault();finish()};document.body.append(d);d.showModal()}
 function pick(s,opts,label){if(!opts.length)return null;if(s)return opts[0];let k=prompt(label+'\n'+opts.map((v,i)=>(i+1)+'. '+v.name).join('\n'));return k===null?null:opts[Number(k)-1]||null}
 function tutor(s,test){let x=p[s],v=pick(s,x.deck.filter(test),'Search deck');if(!v)return false;x.deck.splice(x.deck.indexOf(v),1);x.hand.push(v);shuffle(x.deck);log((s?'Computer':'You')+' added '+v.name+' to hand.');return true}
@@ -46,7 +46,7 @@ function cannotPlay(i){
   return 'No valid target or open slot.';
 }
 function render(){for(let s=0;s<2;s++){let x=p[s];$(s?'enemyStats':'ownStats').textContent=(s?'Computer':'You')+' · '+Math.max(0,x.life)+' LIFE · '+(phase==='Build'?x.energy:0)+' ENERGY · Deck '+x.deck.length+' · Discard '+x.discard.length;$(s?'enemy':'own').innerHTML=x.field.map((c,i)=>'<div class="slot">'+(c?`<button class="unit ${c.tap?'tapped':''} ${(phase==='Declare attackers'&&s===0&&attackers.includes(i))||(phase==='Assign blockers'&&s===1&&chosen===i)?'selected':''}" onclick="clickField(${s},${i})">${pic(c)}<strong>${c.name}</strong><br><b>${c.atk} ATK / ${Math.max(0,defense(c)-c.damage)} DEF</b><br><small>${c.kw||'Character'}${c.lock?' · Stunned':''}${c.phasedUntil>=round?' · Phased':''}${c.counter?' · Shield Counter':''}${c.protection?' · Protection':''} · Cost ${c.cost+(c.costBonus||0)}${c.tap?' · Tapped':''}${c.equip?.length?'<br>Equipped: '+c.equip.map(e=>e.name).join(', '):''}${phase==='Assign blockers'&&s===0&&Object.values(blocks).includes(i)?' · Blocking':''}</small><br><small>${cardText(c)}</small></button>`:'<small>Empty slot</small>')+(c&&art[c.name]?`<button onclick="viewCard('${c.name}')">View</button>${s===0&&phase==='Build'&&false?`<button onclick="ability(${i})" ${c.used?'disabled':''}>Ability</button>`:''}`:'')+(s===0&&phase==='Build'&&c?.name==='Fernus'&&!c.used?`<button onclick="ability(${i})">Pyroclasm</button>`:'')+'</div>').join('')} $('phase').textContent='Round '+round+' · '+phase;const active=!over;const defending=phase==='Assign blockers';$('turnStatus').textContent=over?'Match complete':defending?'YOUR TURN TO BLOCK':phase==='Declare attackers'?'YOUR TURN TO ATTACK':phase==='Cleanup'?'ROUND COMPLETE':'YOUR TURN';$('turnStatus').classList.toggle('active',active);$('own').classList.toggle('active-zone',active&&phase!=='Cleanup');$('handPanel').classList.toggle('active-zone',active&&phase==='Build');$('enemy').classList.toggle('enemy-attacking',active&&defending);$('hint').textContent=over?'Start a new match to replay.':phase==='Build'?(p[0].hand.some((c,i)=>legal(0,i))?'Click a highlighted card to play.':'No affordable legal cards. Pass to continue.'):phase==='Declare attackers'?'Select your attackers.':phase==='Assign blockers'?'Select enemy attacker, then your blocker.':'Restore DEF and untap.';$('next').textContent=phase==='Build'?'Pass':phase==='Cleanup'?'Next round':'Confirm combat';$('next').disabled=over;$('hand').innerHTML=p[0].hand.map((c,i)=>{const playable=phase==='Build'&&!over&&legal(0,i);
-return `<button type="button" class="${c.kw==='Equipment'?'equipment':c.kw==='Fast'?'fast':''}" data-playable="${playable}" ${!touchLayout.matches&&!playable?'disabled':''} aria-label="${touchLayout.matches?'Inspect': 'Play'} ${c.name}">${pic(c)}<b>${price(0,c)} energy</b><br>${c.name}<br>${c.kw==='Fast'||c.kw==='Equipment'?`<small>${cardText(c)}</small>`:`${c.atk} ATK / ${c.def} DEF<br><small>${c.kw||'Character'} · ${cardText(c)}</small>`}</button>`}).join('');$('extra').innerHTML=p[0].extra.map((b,i)=>phase!=='Build'||over||!mergeOptions(0,b).length?'':`<button ${phase!=='Build'||over?'disabled':''} onclick="if(merge(0,p[0].extra[${i}])){drain(()=>{passes=0;aiBuild();render()})}else alert('Required materials unavailable or selection cancelled')"><b>${b[1]} · ${b[0]}</b><br>${b[2]} ATK / ${b[3]} DEF<br>${b[4]} + JL cost ${b[5]}<br><small>${cardText({name:b[0]})}</small></button>`).join('');$('mergePanel').hidden=!$('extra').children.length;$('hand').querySelectorAll('button').forEach((btn,i)=>{
+return `<button type="button" class="${c.kw==='Equipment'?'equipment':c.kw==='Fast'?'fast':''}" data-playable="${playable}" ${!touchLayout.matches&&!playable?'disabled':''} aria-label="${touchLayout.matches?'Inspect': 'Play'} ${c.name}"><span class="hand-face">${pic(c)}<b>${price(0,c)} energy</b><br>${c.name}<br>${c.kw==='Fast'||c.kw==='Equipment'?`<small>${cardText(c)}</small>`:`${c.atk} ATK / ${c.def} DEF<br><small>${c.kw||'Character'} · ${cardText(c)}</small>`}</span></button>`}).join('');$('extra').innerHTML=p[0].extra.map((b,i)=>phase!=='Build'||over||!mergeOptions(0,b).length?'':`<button ${phase!=='Build'||over?'disabled':''} onclick="if(merge(0,p[0].extra[${i}])){drain(()=>{passes=0;aiBuild();render()})}else alert('Required materials unavailable or selection cancelled')"><b>${b[1]} · ${b[0]}</b><br>${b[2]} ATK / ${b[3]} DEF<br>${b[4]} + JL cost ${b[5]}<br><small>${cardText({name:b[0]})}</small></button>`).join('');$('mergePanel').hidden=!$('extra').children.length;$('hand').querySelectorAll('button').forEach((btn,i)=>{
   btn.onclick=()=>touchLayout.matches?inspectMobile(i):handClick(i);
   btn.title=touchLayout.matches?'Inspect '+p[0].hand[i].name:btn.disabled?cannotPlay(i):'Play '+p[0].hand[i].name;
 });
@@ -55,6 +55,9 @@ function inspectMobile(i){
   const c=p[0].hand[i],panel=$('mobileInspect'),play=$('mobilePlay');
   if(!c||panel.open)return;
   const playable=phase==='Build'&&!over&&legal(0,i);
+  const image=$('inspectArt');
+  image.hidden=!art[c.name];
+  if(art[c.name])image.src=art[c.name];else image.removeAttribute('src');
   $('inspectTitle').textContent=c.name;
   $('inspectDetail').textContent=cardText(c);
   $('inspectStatus').textContent=playable?'Ready to play.':cannotPlay(i);
@@ -65,5 +68,18 @@ function inspectMobile(i){
 }
 $('mobileClose').onclick=()=>$('mobileInspect').close();
 touchLayout.addEventListener('change',()=>{if($('mobileInspect').open)$('mobileInspect').close();render()});
-function layoutHand(){const cards=[...$('hand').children],n=cards.length,w=Math.min(132,Math.max(96,innerWidth*.13)),available=innerWidth-36,step=n>1?Math.min(w-12,Math.max(12,(available-w)/(n-1))):w;cards.forEach((c,i)=>{let d=i-(n-1)/2,angle=n>1?d* Math.min(4,24/(n-1)):0;c.style.setProperty('--cw',w+'px');c.style.setProperty('--overlap',(step-w)+'px');c.style.setProperty('--angle',angle+'deg');c.style.setProperty('--drop',Math.min(24,Math.abs(d)*Math.abs(angle)*.45)+'px')})}window.addEventListener('resize',layoutHand);
+function layoutHand(){
+  const cards=[...$('hand').children],n=cards.length;
+  const width=Math.min(150,Math.max(106,innerWidth*.115));
+  const step=n>1?Math.max(18,Math.min(width*.87,(innerWidth-60-width)/(n-1))):width;
+  cards.forEach((card,i)=>{
+    const offset=n>1?(2*i/(n-1)-1):0;
+    const fan=Math.min(n-1,4)/4;
+    card.style.setProperty('--cw',width+'px');
+    card.style.setProperty('--overlap',(step-width)+'px');
+    card.style.setProperty('--angle',(offset*13*fan)+'deg');
+    card.style.setProperty('--drop',(offset*offset*32*fan)+'px');
+  });
+}
+window.addEventListener('resize',layoutHand);
 start();
